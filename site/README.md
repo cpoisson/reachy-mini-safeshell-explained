@@ -1,5 +1,5 @@
 ---
-title: Don't Bonk the Robot
+title: SafeShell in a nutshell
 emoji: 🤖
 colorFrom: green
 colorTo: gray
@@ -15,7 +15,7 @@ reachy_mini_makers:
     linkedin: https://www.linkedin.com/in/poissoncharles
 ---
 
-# Don't Bonk the Robot
+# SafeShell in a nutshell
 
 Four Reachy Mini moves that hit the robot's own shell, with and without
 [SafeShell](https://github.com/cpoisson/reachy-mini-safeshell). Then why it works that way: the balance between safe and

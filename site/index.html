@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Don't Bonk the Robot</title>
+<title>SafeShell in a nutshell</title>
 <meta name="description" content="See how Reachy Mini hits its own shell, and how SafeShell keeps its moves safe and expressive.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤖</text></svg>">
 <link rel="stylesheet" href="style.css">
@@ -12,7 +12,7 @@
 <body>
 <canvas id="stage" aria-label="3D view of Reachy Mini"></canvas>
 <header>
-  <h1>Don't Bonk the Robot</h1>
+  <h1>SafeShell in a nutshell</h1>
   <nav id="chapters" aria-label="Chapters"></nav>
 </header>
 <div id="gap" hidden><output id="mm"></output><span id="part"></span></div>
@@ -33,7 +33,7 @@
     <div class="switch" id="filter" role="group"><button data-on="0">Original</button><button data-on="1">SafeShell</button></div>
     <div class="switch" id="pace" role="group"><button data-inside="0">Full speed</button><button data-inside="1">Look inside</button></div>
   </div>
-  <div class="row"><button id="back">Back</button><button class="go" id="next"></button></div>
+  <footer><button id="back">← Back</button><span id="count"></span><button id="next"></button></footer>
 </main>
 <script type="module" src="main.js"></script>
 </body>

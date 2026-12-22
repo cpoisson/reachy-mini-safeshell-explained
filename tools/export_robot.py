@@ -17,7 +17,7 @@ from trimesh.transformations import euler_matrix, rotation_matrix
 URDF = Path(reachy_mini.__file__).parent / "descriptions/reachy_mini/urdf/robot.urdf"
 OUT = Path(__file__).resolve().parents[1] / "site/data"
 HEAD_Z = 0.177
-SKIP = re.compile(r"phs_|bts2|b3b|led_cap|speaker|bearing|head_mic|neck_ref|carter")
+SKIP = re.compile(r"phs_|bts2|b3b|led_cap|speaker|bearing|neck_ref|carter")
 DARK = re.compile(r"glasses|lens|arducam|case|horn|ball|plate|tricap|arm_3|antenna\.stl|antenna_body")
 
 

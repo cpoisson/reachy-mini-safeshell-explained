@@ -41,10 +41,11 @@ const SCREENS = [
     { label: "Guard", mode: "guard", title: "Guard: live", text: "The future is unknown, so SafeShell guesses it at every tick, and gives up a little more motion. Best for tracking and teleoperation.",
       code: "safe = safeshell.guard(mini, rate_hz=60)\nsafe.set_target(head, antennas, body_yaw)" }] },
   { ch: "Where to filter?", kind: "where", view: FAR, tabs: [
-    { label: "App", at: 0, title: "In the app: available today", text: "It protects one app, and can't see what the daemon adds later, such as face tracking." },
-    { label: "Daemon", at: 1, title: "In the daemon: a prototype, on hold", text: "It would protect the head poses of every app. But on the robot's computer the filter took up to 20.7 ms in a test, and the whole loop has 20 ms." },
-    { label: "Motors", at: 2, title: "Before the motors: an idea", text: "It would also cover commands sent straight to the joints. Not built." }] },
-  { ch: "Next", kind: "next", view: FAR, title: "Try it, and what comes next", code: "pip install reachy-mini-safeshell", more: `
+    { label: "App", title: "In the app: available today", chain: [["App"], ["SafeShell", "", true], ["Daemon", "adds tracking"], ["Motors"]],
+      pros: ["Works now, with no daemon change", "Can read a whole move ahead"], cons: ["Protects one app only", "Misses what the daemon adds"] },
+    { label: "Daemon", title: "In the daemon: prototype, on hold", chain: [["App"], ["Daemon", "adds tracking"], ["SafeShell", "", true], ["Motors"]],
+      pros: ["Protects the head poses of every app", "Sees the final pose, tracking included"], cons: ["Too slow today: up to 20.7 ms in a test, for a 20 ms loop", "Needs Pollen to add it"] }] },
+  { ch: "Try it", kind: "next", view: FAR, title: "Try it, and what's next", code: "pip install reachy-mini-safeshell", more: `
     <h3>Limits</h3><ul><li>Tuned on one robot. Slight touches can remain, to keep moves alive.</li><li>Check looks at the head, not the rods.</li></ul>
     <h3>Next steps</h3><ul><li>Remove the last touches without losing expression.</li><li>Make the filter faster on the robot, then return to the daemon with Pollen.</li><li>Try it on more Reachy Minis.</li></ul>
     <p class="fine">The moves and Fear's curves were recorded on one real Reachy Mini, protected by development versions of SafeShell. The other scenes are simulated with SafeShell ${sim.version}. Community project, not affiliated with or endorsed by Pollen Robotics. Robot model © Pollen Robotics, CC BY-NC-SA.</p>` },
@@ -100,16 +101,18 @@ function draw() {
   else gauges(c.kind === "nod" ? kept({ amplitude: 100, speed: 100 }) : c.kind === "mode" && c.mode !== "check" ? kept(sim.modes[c.mode]) : null);
   $("#legend").hidden = $("#chart").hidden = !P.curves;
   $("#legend").replaceChildren(...(P.curves ?? []).map(([n, col]) => { const li = document.createElement("li"); li.textContent = n; li.style.setProperty("--c", css(col)); return li; }));
-  const d = c.kind === "where" ? [["App", "sends poses"], ["Daemon", "adds tracking"], ["Motors", "move"]].map((x, i) => [...x, i === c.at]) : c.diagram;
+  const d = c.chain ?? c.diagram;
   $("#diagram").hidden = !d;
-  if (d) $("#diagram").innerHTML = d.map(([a, b, on]) => `<div class="${on ? "on" : ""}">${a}<small>${b}</small></div>`).join("<b>→</b>");
+  if (d) $("#diagram").innerHTML = d.map(([a, b, on]) => `<div class="${on ? "on" : ""}">${a}${b ? `<small>${b}</small>` : ""}</div>`).join("<b>→</b>");
   $("#pre").hidden = !c.code; $("#code").textContent = c.code ?? "";
-  $("#more").innerHTML = c.more ?? "";
+  const list = (k, items) => `<ul class="${k}">${items.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+  $("#more").innerHTML = c.pros ? `<div class="sides">${list("pros", c.pros)}${list("cons", c.cons)}</div>` : c.more ?? "";
   $("#gap").hidden = !c.part || c.kind === "balance" || (c.kind === "move" && !S.inside);
   $("#part").textContent = c.kind === "room" ? "room needed" : `${c.part === "head" ? "head" : "rod"} to shell`;
-  $("#back").disabled = S.i === 0; $("#back").style.visibility = S.i ? "" : "hidden";
+  $("#back").hidden = S.i === 0;
   const next = SCREENS[S.i + 1];
-  $("#next").textContent = !next ? "Get SafeShell" : next.ch === SCREENS[S.i].ch ? "Next" : next.ch;
+  $("#next").textContent = !next ? "Get SafeShell ↗" : next.ch === SCREENS[S.i].ch ? "Next →" : `Next: ${next.ch} →`;
+  $("#count").textContent = `${S.i + 1} / ${SCREENS.length}`;
   resize();
 }
 function show(i, tab = 0) {
