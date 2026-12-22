@@ -26,6 +26,6 @@ from its measured poses and Pollen's meshes. Their protected runs used developme
 version sends the same Sway, and slightly different paths for the others (up to 7.5 mm on Headbang). Screens marked
 "simulated" show the current filter's output, moved by its own model of the robot.
 
-Source: [cpoisson/reachy-mini-safeshell-demo](https://github.com/cpoisson/reachy-mini-safeshell-demo). Code: Apache-2.0.
+Source: [cpoisson/reachy-mini-safeshell-explained](https://github.com/cpoisson/reachy-mini-safeshell-explained). Code: Apache-2.0.
 Robot model © Pollen Robotics, CC BY-NC-SA, see `data/LICENSE.md`. Community project, not affiliated with or endorsed by
 Pollen Robotics.

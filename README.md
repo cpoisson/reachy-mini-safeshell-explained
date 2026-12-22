@@ -1,4 +1,4 @@
-# reachy-mini-safeshell-demo
+# reachy-mini-safeshell-explained
 
 Browser demo of [SafeShell](https://github.com/cpoisson/reachy-mini-safeshell): four Reachy Mini moves with and without
 it, then the balance between safe and expressive, the design principles, the ways to use it and where to filter. It is a
