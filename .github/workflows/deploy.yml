@@ -1,0 +1,22 @@
+name: deploy
+# Each push to main uploads site/ to the Hugging Face Space. No token is stored: the Space trusts this workflow
+# (Space settings, Trusted Publishers: this repository, branch main, workflow deploy.yml).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency: deploy
+jobs:
+  space:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx install huggingface_hub==2.1.1
+      - run: tools/deploy.sh
+        env:
+          HF_OIDC_RESOURCE: spaces/cpoisson/reachy-mini-safeshell-explained
