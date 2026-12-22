@@ -1,5 +1,5 @@
 import { AMBER, BLUE, MAT, RED, TEAL, THREE, WHITE, body, camera, cmdHead, controls, cushion, explain, fear, ghost, headbang, lonely,
-  renderer, rig, scene, setCushion, setHead, sim, spark, sway } from "./robot.js";
+  joinClosest, model, renderer, rig, scene, setCushion, setHead, sim, spark, sway, waiting } from "./robot.js";
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const css = (c) => "#" + c.toString(16).padStart(6, "0");
@@ -21,8 +21,9 @@ const SCREENS = [
   ] },
   { ch: "Safe or expressive?", title: "Safe is easy if you stop dancing", kind: "balance", hit: 0, tabs: [
     { label: "Headbang", id: "headbang", part: "head", view: BACK }, { label: "Sway", id: "sway", part: "rods", view: FRONT }] },
-  { ch: "Principles", kind: "room", view: BACK, part: "head", title: "1. A gentle touch is fine, a bonk is not",
-    text: "Speed makes the bonk. So the faster the head comes in, the earlier it must stop." },
+  { ch: "Principles", part: "head", title: "1. A gentle touch is fine, a bonk is not", tabs: [
+    { label: "Resting", kind: "rest", real: true, view: SIDE, text: "Waiting is made to rest on the shell. SafeShell knows it and lets the head stay down. A fixed margin (red) pushes it up." },
+    { label: "Speed", kind: "room", view: BACK, text: "Speed makes the bonk. So the faster the head comes in, the earlier it must stop." }] },
   { ch: "Principles", kind: "nod", view: FRONT, part: "head", title: "2. Change as little as possible",
     text: `Nod is already safe, so it comes out untouched, like ${sim.library.unchanged} of Pollen's ${sim.library.moves} moves. When SafeShell must correct, it gives up height and tilt before sway and turn.` },
   { ch: "Principles", kind: "predict", real: true, view: SIDE, part: "head", hit: 2.3, title: "3. Judge the robot, not the command",
@@ -33,6 +34,9 @@ const SCREENS = [
   { ch: "Principles", kind: "hold", view: FAR, title: "5. In doubt, hold",
     text: "If no correction is safe, SafeShell holds the last pose it accepted instead of sending the unsafe one.",
     diagram: [["Safe?", "send it"], ["Fixable?", "adjust it"], ["Neither?", "hold", true]] },
+  { ch: "Collision model", kind: "model", real: true, tabs: [
+    { label: "Head", part: "head", view: BACK, title: "What SafeShell sees: the head", text: "One convex shape for the head, seven for the shell. SafeShell measures the gap between their two closest points." },
+    { label: "Rods", part: "rods", view: FRONT, title: "What SafeShell sees: the rods", text: "Six rods pass through the opening. SafeShell measures the gap between each rod and the rim." }] },
   { ch: "Ahead or live?", kind: "mode", view: BACK, part: "head", hit: 0, tabs: [
     { label: "Check", mode: "check", title: "Check: while you create", text: "It finds the risky moments of a move, and changes nothing.",
       code: 'safeshell.check("headbanger_combo").report' },
@@ -44,7 +48,7 @@ const SCREENS = [
     { label: "App", title: "In the app: available today", chain: [["App"], ["SafeShell", "", true], ["Daemon", "adds tracking"], ["Motors"]],
       pros: ["Works now, with no daemon change", "Can read a whole move ahead"], cons: ["Protects one app only", "Misses what the daemon adds"] },
     { label: "Daemon", title: "In the daemon: prototype, on hold", chain: [["App"], ["Daemon", "adds tracking"], ["SafeShell", "", true], ["Motors"]],
-      pros: ["Protects the head poses of every app", "Sees the final pose, tracking included"], cons: ["Too slow today: up to 20.7 ms in a test, for a 20 ms loop", "Needs Pollen to add it"] }] },
+      pros: ["Protects the head poses of every app", "Sees the final pose, tracking included"], cons: ["Too slow today: up to 20.7 ms in a test, for a 20 ms loop", "More integration work required"] }] },
   { ch: "Try it", kind: "next", view: FAR, title: "Try it, and what's next", code: "pip install reachy-mini-safeshell", more: `
     <h3>Limits</h3><ul><li>Tuned on one robot. Slight touches can remain, to keep moves alive.</li><li>Check looks at the head, not the rods.</li></ul>
     <h3>Next steps</h3><ul><li>Remove the last touches without losing expression.</li><li>Make the filter faster on the robot, then return to the daemon with Pollen.</li><li>Try it on more Reachy Minis.</li></ul>
@@ -62,6 +66,9 @@ function playing() {
     case "move": return { main: c.frames[S.on ? "safeshell" : "original"], ghost: S.on && S.inside && c.frames.original, raw: !S.on,
       curves: [["Original", RED, c.frames.original.map((f) => f.gap), !S.on], ["SafeShell", TEAL, c.frames.safeshell.map((f) => f.gap), S.on]] };
     case "balance": { const L = bal[c.id].levels; return { main: L[S.level].frames, ghost: S.level > 0 && L[0].frames, raw: S.level === 0 }; }
+    case "model": return { main: (c.part === "head" ? headbang : sway).runs.original };
+    case "rest": { const z = (k) => waiting.runs[k].map((f) => f.head[11]);
+      return { main: waiting.runs.safeshell, ghost: waiting.runs.fixed, range: [-48, -24], curves: [["Original height", WHITE, z("original"), false], ["Fixed margin", RED, z("fixed")], ["SafeShell", TEAL, z("safeshell")]] }; }
     case "room": return { main: headbang.runs.original };
     case "nod": return { main: sim.nod.frames };
     case "predict": return { main: fear.runs.original, raw: true, curves: c.curves };
@@ -87,7 +94,7 @@ const kept = (x) => [["Amplitude", `${x.amplitude} %`, x.amplitude, TEAL], ["Spe
 function draw() {
   const c = cur(); P = playing();
   $("#title").textContent = c.kind === "move" && S.on ? c.cleared : c.title;
-  $("#source").textContent = c.real ? "Recorded on a real robot" : "Simulated with SafeShell"; $("#source").hidden = !c.part;
+  $("#source").textContent = c.kind === "model" ? "Model computed on a recorded move" : c.real ? "Recorded on a real robot" : "Simulated with SafeShell"; $("#source").hidden = !c.part;
   $("#text").textContent = c.kind === "balance" ? LEVELS[S.level][1] : c.kind === "move" && S.on ? "SafeShell reshapes the path. The timing stays the same." : c.text ?? "";
   $("#text").hidden = !$("#text").textContent;
   $$("#tabs button").forEach((b, i) => b.setAttribute("aria-pressed", i === S.tab));
@@ -192,7 +199,7 @@ function step(dt, render = true) {
     const v = +$("#speed").value; S.room += (roomAt(v) - S.room) * (calm ? 1 : 1 - Math.exp(-dt * 8));
     S.t = timeAtGap(S.room); setCushion(S.room); $("#speed-out").textContent = `${v} mm/s`;
   } else if (!S.scrub) {
-    S.t += dt * (!see ? 1 : c.kind === "balance" || c.kind === "nod" ? 0.6 : f.gap < WATCH ? 0.13 : 0.45);
+    S.t += dt * (!see ? 1 : c.kind === "rest" ? 1 : c.kind === "balance" || c.kind === "nod" ? 0.6 : f.gap < WATCH ? 0.13 : 0.45);
     if (S.t >= duration()) { S.t = 0; if (c.kind === "move" && !S.inside) { S.inside = true; S.fly = 1; draw(); } } // full speed once, then inside
   }
   f = frameAt(P.main, S.t);
@@ -202,13 +209,15 @@ function step(dt, render = true) {
   ghost.group.visible = !!P.ghost; if (P.ghost) ghost.pose(frameAt(P.ghost, S.t));
   cushion.visible = c.kind === "room"; cmdHead.visible = c.kind === "predict";
   if (cmdHead.visible) setHead(cmdHead, explain.fear.original.command[Math.min(Math.round(S.t * RATE), explain.fear.original.command.length - 1)]);
+  const seen = c.kind === "model"; model.group.visible = seen; model.shell.visible = model.head.visible = c.part === "head"; model.rim.visible = c.part === "rods";
+  if (seen) { setHead(model.head, f.head); joinClosest(f, c.part === "head" ? explain.model.onHead[Math.round(S.t * RATE)] : null); }
   if (hit && S.armed) { S.armed = false; S.flash = 1; knock(); }
   if (f.gap > (c.hit ?? 0) + 1.5) S.armed = true;
   S.flash = Math.max(0, S.flash - dt * 1.6);
-  spark.visible = see && f.gap < WATCH && c.kind !== "room"; spark.position.fromArray(f.at);
+  spark.visible = see && f.gap < WATCH && c.kind !== "room" && !seen; spark.position.fromArray(f.at);
   spark.scale.setScalar(2.2 + 9 * S.flash); spark.material.opacity = 0.9 - 0.5 * S.flash; spark.material.color.setHex(colour);
   $("#mm").textContent = `${Math.max(f.gap, 0).toFixed(1)} mm`; $("#mm").style.color = css(c.kind === "room" ? AMBER : colour);
-  S.shell += ((see ? 0.18 : 1) - S.shell) * k; MAT.shell.opacity = S.shell; MAT.shell.depthWrite = S.shell > 0.9;
+  S.shell += ((seen && c.part === "head" ? 0.04 : see ? 0.18 : 1) - S.shell) * k; MAT.shell.opacity = S.shell; MAT.shell.depthWrite = S.shell > 0.9;
   if (S.fly) {
     // Back off so that the robot, about 1.6 card-free screens tall when close, stays in the free area.
     const free = 1 - S.card, tall = innerHeight > innerWidth, zoom = see ? Math.max(tall ? 1.75 : 1.25, 0.72 / free) : Math.max(tall ? 1.6 : 1.05, 0.72 / free);

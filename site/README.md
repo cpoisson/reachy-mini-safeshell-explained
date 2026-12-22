@@ -18,8 +18,8 @@ reachy_mini_makers:
 # SafeShell in a nutshell
 
 Four Reachy Mini moves that hit the robot's own shell, with and without
-[SafeShell](https://github.com/cpoisson/reachy-mini-safeshell). Then why it works that way: the balance between safe and
-expressive, five principles, ahead of time or live, and where to filter. No robot needed.
+[SafeShell](https://github.com/cpoisson/reachy-mini-safeshell). Then how it works: the balance between safe and expressive, five
+principles, the collision model, ahead of time or live, and where to filter. No robot needed.
 
 The four moves are recordings of one real Reachy Mini; the hits are the ones its owner reported, and the distances come
 from its measured poses and Pollen's meshes. Their protected runs used development versions of SafeShell: the current

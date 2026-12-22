@@ -7,9 +7,9 @@ import { toCreasedNormals } from "./vendor/utils/BufferGeometryUtils.js";
 export const TEAL = 0x2fd6c3, AMBER = 0xffb03a, RED = 0xff5a4d, BLUE = 0x6fa8ff, WHITE = 0xf3efe6;
 export { THREE };
 const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); });
-export const [robot, gltf, explain, sim, sway, headbang, lonely, fear] = await Promise.all([
+export const [robot, gltf, explain, sim, sway, headbang, lonely, fear, waiting] = await Promise.all([
   json("data/robot.json"), new GLTFLoader().loadAsync("data/robot.glb"),
-  ...["explain", "sim", "sway", "headbang", "lonely", "fear"].map((n) => json(`data/${n}.json`))])
+  ...["explain", "sim", "sway", "headbang", "lonely", "fear", "waiting"].map((n) => json(`data/${n}.json`))])
   .catch((e) => { document.querySelector("#title").textContent = "The robot could not be loaded. Reload the page."; throw e; });
 
 export const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector("#stage"), antialias: true, alpha: true });
@@ -98,4 +98,29 @@ let radius = -1;
 export function setCushion(r) {
   if (Math.abs(r - radius) < 0.05) return;
   radius = r; cushion.geometry.dispose(); cushion.geometry = new THREE.TubeGeometry(rimCurve, 60, Math.max(r, 0.3), 16);
+}
+
+// SafeShell's collision model: convex shapes for the head and shell, the rim for the rods, and the closest points.
+const shape = (tri, color, opacity) => {
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(tri, 3)); g.computeVertexNormals();
+  return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, flatShading: true, transparent: true, opacity, depthWrite: false }));
+};
+export const model = { group: new THREE.Group(), shell: new THREE.Group(), head: still(new THREE.Group()) };
+const HUES = [0x4fc3f7, 0x7e8cff, 0x4dd0b5, 0xb388ff, 0x64b5f6, 0x81c784, 0x9fa8da];
+explain.model.shell.forEach((h, i) => model.shell.add(shape(h, HUES[i], 0.32)));
+model.head.add(shape(explain.model.head, AMBER, 0.42));
+model.rim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(explain.model.rim.map((p) => new THREE.Vector3(...p)), true), 240, 1.4, 8, true),
+  new THREE.MeshBasicMaterial({ color: BLUE }));
+const link = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 1, 10), new THREE.MeshBasicMaterial({ color: WHITE, depthTest: false }));
+const ends = [0, 1].map(() => new THREE.Mesh(new THREE.SphereGeometry(2.8, 16, 12), new THREE.MeshBasicMaterial({ color: WHITE, depthTest: false })));
+for (const m of [link, ...ends]) m.renderOrder = 10;
+model.group.add(model.shell, model.head, model.rim, link, ...ends); body.add(model.group);
+// Join point a, or the point of rod f.rod nearest to b when a is null, to b on the shell.
+export function joinClosest(f, a) {
+  vb.fromArray(f.at);
+  if (a) va.fromArray(a);
+  else new THREE.Line3(new THREE.Vector3().fromArray(f.low, 3 * f.rod), new THREE.Vector3().fromArray(f.top, 3 * f.rod)).closestPointToPoint(vb, true, va);
+  ends[0].position.copy(va); ends[1].position.copy(vb);
+  link.position.copy(va).add(vb).multiplyScalar(0.5); link.scale.y = Math.max(va.distanceTo(vb), 0.01);
+  link.quaternion.setFromUnitVectors(X, vb.clone().sub(va).normalize());
 }

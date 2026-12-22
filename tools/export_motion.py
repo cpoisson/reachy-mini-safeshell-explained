@@ -31,6 +31,8 @@ SCENES = {  # part: what the gap measures; the protected run is None when SafeSh
     "lonely": ("head", "20261217-223451_lonely1_off", "20261217-223506_lonely1_v2"),
     "fear": ("head", "20261217-223538_fear1_off", "20261217-223546_fear1_v2"),
 }
+# A move designed to rest on the shell: original, SafeShell, and the study's first filter, with a fixed 8 mm margin.
+WAITING = {"original": "20261217-224204_waiting_off", "safeshell": "20261217-224818_waiting_v2", "fixed": "20261217-203046_waiting_on"}
 
 
 def mat(x):
@@ -121,6 +123,9 @@ def main():
         ts = np.arange(0, min(recording(r)[3] for r in runs.values()), 1 / RATE)
         data = dict(part=part, rate=RATE, runs={k: export(r, ts, part) for k, r in runs.items()})
         (OUT / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")))
+    ts = np.arange(0, min(recording(r)[3] for r in WAITING.values()), 1 / RATE)
+    data = dict(part="head", rate=RATE, runs={k: export(r, ts, "head") for k, r in WAITING.items()})
+    (OUT / "waiting.json").write_text(json.dumps(data, separators=(",", ":")))
 
 
 if __name__ == "__main__":
