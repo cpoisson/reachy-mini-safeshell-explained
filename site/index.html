@@ -4,53 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Don't Bonk the Robot</title>
-<meta name="description" content="Spot how Reachy Mini hits its own shell, then see SafeShell prevent it.">
+<meta name="description" content="See how Reachy Mini hits its own shell, and how SafeShell keeps its moves safe and expressive.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤖</text></svg>">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
-<body data-phase="watch">
-<canvas id="stage" aria-label="3D view of Reachy Mini dancing"></canvas>
-<header><h1>Don't Bonk the Robot</h1><p id="move"></p></header>
+<body>
+<canvas id="stage" aria-label="3D view of Reachy Mini"></canvas>
+<header>
+  <h1>Don't Bonk the Robot</h1>
+  <nav id="chapters" aria-label="Chapters"></nav>
+</header>
 <div id="gap" hidden><output id="mm"></output><span id="part"></span></div>
 <main>
-  <section data-for="watch">
-    <h2>What hits the shell?</h2>
-    <div class="row"><button data-guess="head">The head</button><button data-guess="rods">The rods below</button><button data-guess="nothing">Nothing</button></div>
-  </section>
-  <section data-for="reveal">
-    <h2 id="verdict"></h2>
-    <p id="why"></p>
-    <div class="row"><button class="go" id="reveal-next" data-to="fix">Turn on SafeShell</button></div>
-  </section>
-  <section data-for="fix">
-    <h2>Same move. No bonk.</h2>
-    <p id="fixed"></p>
-    <canvas id="chart" aria-label="Gap to the shell over time; drag to scrub"></canvas>
-    <div class="row"><div class="switch" role="group"><button data-run="original">Original</button><button data-run="safeshell">SafeShell</button></div><button class="go" id="fix-next" data-to="next">Next move</button></div>
-  </section>
-  <section data-for="score">
-    <h2 id="score"></h2>
-    <p>So how does SafeShell know?</p>
-    <div class="row"><button class="go" data-to="learn">See how it works</button><button data-to="again">Play again</button></div>
-  </section>
-  <section data-for="learn">
-    <h2 id="learn-title"></h2>
-    <p id="learn-text"></p>
-    <ul id="legend"></ul>
-    <canvas id="learn-chart" aria-label="Gap between head and shell over time; drag to scrub"></canvas>
-    <label id="speed-row">Head speed <input id="speed" type="range" min="0" max="250" step="5" value="60"><output id="speed-out"></output></label>
-    <div class="row"><button id="learn-back">Back</button><button class="go" id="learn-next">Next</button></div>
-  </section>
-  <section data-for="use">
-    <h2>Use it in your app</h2>
-    <div class="switch" role="group"><button data-way="check">Check</button><button data-way="protect">Protect</button><button data-way="guard">Guard</button></div>
-    <p id="way-text"></p>
-<pre><code id="way-code"></code></pre>
-    <p>SafeShell reduces contact; slight touches can remain on some moves.</p>
-    <div class="row"><a class="btn go" href="https://github.com/cpoisson/reachy-mini-safeshell" target="_blank" rel="noopener">Get SafeShell</a><button data-to="again">Play again</button></div>
-    <p class="fine">Every move is a recording of one real Reachy Mini, protected by development versions of SafeShell. Community project, not affiliated with Pollen Robotics. Robot model © Pollen Robotics, CC BY-NC-SA.</p>
-  </section>
+  <div class="tabs" id="tabs" role="group"></div>
+  <small id="source"></small>
+  <h2 id="title"></h2>
+  <p id="text"></p>
+  <label class="slider" id="speed-row">Head speed <input id="speed" type="range" min="0" max="250" step="5" value="60"><output id="speed-out"></output></label>
+  <div id="level-row"><input id="level" type="range" min="0" max="4" step="1" value="1" aria-label="Safety margin"><div class="ends"><span>Expressive</span><output id="level-out"></output><span>Cautious</span></div></div>
+  <dl id="gauges"></dl>
+  <ul id="legend"></ul>
+  <canvas id="chart" aria-label="Curve over time; drag to scrub"></canvas>
+  <div id="diagram"></div>
+  <pre id="pre"><code id="code"></code></pre>
+  <div id="more"></div>
+  <div class="row" id="switches">
+    <div class="switch" id="filter" role="group"><button data-on="0">Original</button><button data-on="1">SafeShell</button></div>
+    <div class="switch" id="pace" role="group"><button data-inside="0">Full speed</button><button data-inside="1">Look inside</button></div>
+  </div>
+  <div class="row"><button id="back">Back</button><button class="go" id="next"></button></div>
 </main>
 <script type="module" src="main.js"></script>
 </body>

@@ -1,226 +1,131 @@
-import * as THREE from "three";
-import { OrbitControls } from "three/addons/OrbitControls.js";
-import { GLTFLoader } from "three/addons/GLTFLoader.js";
-import { toCreasedNormals } from "./vendor/utils/BufferGeometryUtils.js";
+import { AMBER, BLUE, MAT, RED, TEAL, THREE, WHITE, body, camera, cmdHead, controls, cushion, explain, fear, ghost, headbang, lonely,
+  renderer, rig, scene, setCushion, setHead, sim, spark, sway } from "./robot.js";
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
-const TEAL = 0x2fd6c3, AMBER = 0xffb03a, RED = 0xff5a4d, BLUE = 0x6fa8ff, WHITE = 0xf3efe6;
-const WATCH = 4; // mm: amber below
-// hit: gap [mm] under which the original run knocks; only on runs where the robot was seen or heard to hit.
-// view: camera for the look inside, placed to see the closest point side-on.
-const ROUNDS = [
-  { id: "sway", name: "Side-to-side sway", answer: "rods", hit: 2, view: [345, 60, 175], verdict: "It's the rods.",
-    why: "The head keeps more than 1.5 cm of room. The rods that carry it swing into the rim, on both sides.",
-    fixed: "The rods now stop short of the rim, in the same rhythm." },
-  { id: "headbang", name: "Headbang", answer: "head", hit: 2, view: [-110, -350, 215], verdict: "It's the back of the head.",
-    why: "Each bang throws the head back, straight into the rim.", fixed: "It still bangs its head. The rim is no longer in the way." },
-  { id: "downcast", name: "Downcast", answer: "nothing", hit: null, view: [-60, -350, 185], verdict: "Nothing hits.",
-    why: "A rod gets even closer than in the sway, but slowly. Speed makes the bonk. SafeShell leaves this move untouched." },
-  { id: "lonely", name: "Lonely", answer: "head", hit: 0.5, view: [360, 40, 190], verdict: "It's the right cheek.",
-    why: "The head turns left and the bottom of its right cheek touches the rim.", fixed: "The cheek now passes over the rim." },
-  { id: "fear", name: "Fear", answer: "head", hit: 2.3, view: [70, 355, 205], verdict: "It's the back of the head.",
-    why: "The command stays 5 mm clear of the shell. The head overshoots it.", fixed: "SafeShell predicts the overshoot and leaves room for it." },
-];
-// The tour. Curves and shapes come from SafeShell itself (tools/export_explain.py).
-const LESSONS = [
-  { id: "measure", title: "1. Find the closest points", view: [70, 355, 205],
-    text: "SafeShell wraps the head and the shell in simple shapes. At every step it finds the two points that are closest." },
-  { id: "predict", title: "2. Predict the real motion", view: [70, 355, 205],
-    text: "The command looks safe. But the head lags, then overshoots. SafeShell simulates the motors, so it sees the hit coming.",
-    curves: [["Command", BLUE, "original", "commandGap"], ["SafeShell's prediction", AMBER, "original", "predictedGap"], ["Real robot", WHITE, "original", "robotGap"]] },
-  { id: "room", title: "3. Faster needs more room", view: [-110, -350, 215],
-    text: "A slow brush goes unnoticed, a fast one bonks. So the faster the head comes in, the earlier it must stop." },
-  { id: "steer", title: "4. Steer early", view: [70, 355, 205],
-    text: "SafeShell bends the path before the danger, then rejoins it. If no path is safe, it holds the last safe pose.",
-    curves: [["Original command", RED, "original", "commandGap"], ["SafeShell's command", TEAL, "safeshell", "commandGap"], ["Real robot, protected", WHITE, "safeshell", "robotGap"]] },
-];
-const WAYS = {
-  check: ["Does this move hit the shell? For tests and before you publish a move.", 'print(safeshell.check("headbanger_combo").report)'],
-  protect: ["A recorded move is known in advance, so SafeShell reads ahead and corrects the whole path.", 'move = safeshell.protect("headbanger_combo")\nsafeshell.play(move, mini)'],
-  guard: ["Live motion has no script, so SafeShell extrapolates the next moments, at every tick.", "safe = safeshell.guard(mini, rate_hz=60)\nsafe.set_target(head, antennas, body_yaw)"],
-};
 const css = (c) => "#" + c.toString(16).padStart(6, "0");
-const isHit = (g) => S.run === "original" && g < (R().hit ?? -Infinity);
-const colorOf = (g) => (isHit(g) ? RED : g < WATCH ? AMBER : TEAL);
-const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); });
+const RATE = 50, WATCH = 4; // frames per second; mm under which a gap turns amber
 
-const [robot, gltf, explain, ...motions] = await Promise.all([json("data/robot.json"), new GLTFLoader().loadAsync("data/robot.glb"), json("data/explain.json"), ...ROUNDS.map((r) => json(`data/${r.id}.json`))])
-  .catch((e) => { $("#move").textContent = "The robot could not be loaded. Reload the page."; throw e; });
+const SIDE = [70, 355, 205], BACK = [-110, -350, 215], FRONT = [360, 50, 185], FAR = [720, -330, 340];
+const bal = sim.balance, HB = bal.headbang.levels, guard = sim.modes.guard;
+const LEVELS = [["No filter", "All the energy, and it hits."], ["SafeShell", "The hit is gone, and most of the dance stays."],
+  ["+5 mm of margin", "More room, a little less dance."], ["+10 mm of margin", "More room, less dance."], ["+20 mm of margin", "Plenty of room. Hardly a dance."]];
+const move = (label, d, hit, view, title, text, cleared) => ({ label, kind: "move", real: true, frames: d.runs, part: d.part, hit, view, title, text, cleared });
 
-const renderer = new THREE.WebGLRenderer({ canvas: $("#stage"), antialias: true, alpha: true });
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(30, 1, 10, 4000);
-camera.up.set(0, 0, 1);
-const controls = new OrbitControls(camera, renderer.domElement);
-Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: 180, maxDistance: 1500 });
-scene.add(new THREE.HemisphereLight(0xffffff, 0x2a3c44, 1.9));
-const key = new THREE.DirectionalLight(0xfff2df, 2.2); key.position.set(400, -300, 700); scene.add(key);
-const rim = new THREE.DirectionalLight(0x7fe9ff, 1.1); rim.position.set(-400, 300, 200); scene.add(rim);
+// One idea per screen. A tab overrides its screen's fields. hit: gap [mm] under which an unfiltered run knocks.
+const SCREENS = [
+  { ch: "The moves", filter: true, tabs: [
+    move("Sway", sway, 2, FRONT, "The rods hit the rim", "The head is far from the shell. The rods that carry it are not.", "The rods clear the rim"),
+    move("Headbang", headbang, 2, BACK, "The back of the head hits", "Each bang throws the head into the rim.", "It bangs without the bonk"),
+    move("Lonely", lonely, 0.5, [360, 40, 190], "The right cheek hits", "The head turns left, and the bottom of its cheek touches the rim.", "The cheek clears the rim"),
+    move("Fear", fear, 2.3, SIDE, "The head goes too far", "The command stays clear of the shell. The head overshoots it.", "The head stops in time"),
+  ] },
+  { ch: "Safe or expressive?", title: "Safe is easy if you stop dancing", kind: "balance", hit: 0, tabs: [
+    { label: "Headbang", id: "headbang", part: "head", view: BACK }, { label: "Sway", id: "sway", part: "rods", view: FRONT }] },
+  { ch: "Principles", kind: "room", view: BACK, part: "head", title: "1. A gentle touch is fine, a bonk is not",
+    text: "Speed makes the bonk. So the faster the head comes in, the earlier it must stop." },
+  { ch: "Principles", kind: "nod", view: FRONT, part: "head", title: "2. Change as little as possible",
+    text: `Nod is already safe, so it comes out untouched, like ${sim.library.unchanged} of Pollen's ${sim.library.moves} moves. When SafeShell must correct, it gives up height and tilt before sway and turn.` },
+  { ch: "Principles", kind: "predict", real: true, view: SIDE, part: "head", hit: 2.3, title: "3. Judge the robot, not the command",
+    text: "In Fear, the command looks safe, but the head lags, then overshoots. SafeShell simulates the motors and sees the hit coming.",
+    curves: [["Command", BLUE, explain.fear.original.commandGap], ["Prediction", AMBER, explain.fear.original.predictedGap], ["Real robot", WHITE, explain.fear.original.robotGap]] },
+  { ch: "Principles", kind: "rods", real: true, view: FRONT, part: "rods", hit: 2, title: "4. Protect the whole mechanism",
+    text: "In the Sway, the head keeps more than 1.5 cm of room. Watching the head alone would miss the hit." },
+  { ch: "Principles", kind: "hold", view: FAR, title: "5. In doubt, hold",
+    text: "If no correction is safe, SafeShell holds the last pose it accepted instead of sending the unsafe one.",
+    diagram: [["Safe?", "send it"], ["Fixable?", "adjust it"], ["Neither?", "hold", true]] },
+  { ch: "Ahead or live?", kind: "mode", view: BACK, part: "head", hit: 0, tabs: [
+    { label: "Check", mode: "check", title: "Check: while you create", text: "It finds the risky moments of a move, and changes nothing.",
+      code: 'safeshell.check("headbanger_combo").report' },
+    { label: "Protect", mode: "protect", title: "Protect: before you play", text: "The whole move is known, so SafeShell reads ahead. Best for dances, emotions and moves you publish.",
+      code: 'move = safeshell.protect("headbanger_combo")\nsafeshell.play(move, mini)' },
+    { label: "Guard", mode: "guard", title: "Guard: live", text: "The future is unknown, so SafeShell guesses it at every tick, and gives up a little more motion. Best for tracking and teleoperation.",
+      code: "safe = safeshell.guard(mini, rate_hz=60)\nsafe.set_target(head, antennas, body_yaw)" }] },
+  { ch: "Where to filter?", kind: "where", view: FAR, tabs: [
+    { label: "App", at: 0, title: "In the app: available today", text: "It protects one app, and can't see what the daemon adds later, such as face tracking." },
+    { label: "Daemon", at: 1, title: "In the daemon: a prototype, on hold", text: "It would protect the head poses of every app. But on the robot's computer the filter took up to 20.7 ms in a test, and the whole loop has 20 ms." },
+    { label: "Motors", at: 2, title: "Before the motors: an idea", text: "It would also cover commands sent straight to the joints. Not built." }] },
+  { ch: "Next", kind: "next", view: FAR, title: "Try it, and what comes next", code: "pip install reachy-mini-safeshell", more: `
+    <h3>Limits</h3><ul><li>Tuned on one robot. Slight touches can remain, to keep moves alive.</li><li>Check looks at the head, not the rods.</li></ul>
+    <h3>Next steps</h3><ul><li>Remove the last touches without losing expression.</li><li>Make the filter faster on the robot, then return to the daemon with Pollen.</li><li>Try it on more Reachy Minis.</li></ul>
+    <p class="fine">The moves and Fear's curves were recorded on one real Reachy Mini, protected by development versions of SafeShell. The other scenes are simulated with SafeShell ${sim.version}. Community project, not affiliated with or endorsed by Pollen Robotics. Robot model © Pollen Robotics, CC BY-NC-SA.</p>` },
+];
+const CHAPTERS = [...new Set(SCREENS.map((s) => s.ch))];
 
-const row12 = (a, o = 0) => new THREE.Matrix4().set(...a.slice(o, o + 12), 0, 0, 0, 1);
-const geo = {};
-gltf.scene.traverse((o) => { if (o.isMesh) { geo[o.name] = toCreasedNormals(o.geometry, 0.6); } });
-const MAT = {
-  light: new THREE.MeshStandardMaterial({ color: 0xf1ede4, roughness: 0.6 }),
-  dark: new THREE.MeshStandardMaterial({ color: 0x2c3338, roughness: 0.45 }),
-  shell: new THREE.MeshStandardMaterial({ color: 0xf1ede4, roughness: 0.6, transparent: true, side: THREE.DoubleSide }),
-};
+const S = { i: 0, tab: 0, on: false, inside: false, level: 1, t: 0, room: 0, scrub: false, fly: 1, flash: 0, shell: 1, turn: 1, armed: true, sound: null };
+const cur = () => { const s = SCREENS[S.i]; return s.tabs ? { ...s, ...s.tabs[S.tab] } : s; };
 
-const body = new THREE.Group(), fixed = new THREE.Group(), foot = new THREE.Group(); // body turns on the foot
-body.add(fixed); scene.add(body, foot);
-const mesh = (name, mat, parent) => { if (geo[name]) { const m = new THREE.Mesh(geo[name], mat); parent.add(m); return m; } };
-for (const n of ["base", "inner"]) for (const k of ["light", "dark"]) mesh(`${n}_${k}`, MAT[k], n === "base" ? foot : fixed);
-const shell = mesh("shell_light", MAT.shell, fixed); shell.renderOrder = 2;
-
-const still = (o) => { o.matrixAutoUpdate = false; return o; };
-const X = new THREE.Vector3(0, 1, 0), va = new THREE.Vector3(), vb = new THREE.Vector3();
-
-// A posed robot: head, antennas, rods and horns. The ghost has a see-through head and rods only.
-class Rig {
-  constructor(ghost) {
-    this.group = new THREE.Group(); body.add(this.group);
-    const g = ghost && new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.16, depthWrite: false });
-    this.head = still(new THREE.Group()); this.group.add(this.head);
-    for (const k of ["light", "dark"]) mesh(`head_${k}`, g || MAT[k], this.head);
-    this.ants = ["right", "left"].map((s) => {
-      const p = still(new THREE.Group()), a = new THREE.Group();
-      p.matrix.copy(row12(robot.antennas[s])); p.add(a); this.head.add(p);
-      for (const k of ["light", "dark"]) mesh(`${s}antenna_${k}`, g || MAT[k], a);
-      return a;
-    });
-    this.rods = Array.from({ length: 6 }, () => {
-      const mat = ghost ? new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.45 })
-        : new THREE.MeshStandardMaterial({ color: 0xc9d2d4, roughness: 0.35, metalness: 0.3 });
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 1, 14), mat);
-      this.group.add(m); return m;
-    });
-    this.balls = ghost ? [] : Array.from({ length: 12 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(5, 14, 10), MAT.dark); this.group.add(m); return m; });
-    this.horns = ghost ? [] : robot.horns.map((T) => { const p = still(new THREE.Group()), h = new THREE.Group(); p.matrix.copy(row12(T)); p.add(h); this.group.add(p); mesh("horn_dark", MAT.dark, h); return h; });
-  }
-  pose(f, alert) {
-    this.head.matrix.copy(row12(f.head)); this.head.matrix.elements[14] += robot.headZ;
-    this.head.matrixWorldNeedsUpdate = true;
-    this.ants.forEach((a, i) => (a.rotation.z = -f.ant[i])); // the robot turns opposite to the URDF joint
-    this.rods.forEach((m, i) => {
-      va.fromArray(f.low, 3 * i); vb.fromArray(f.top, 3 * i);
-      m.position.copy(va).add(vb).multiplyScalar(0.5);
-      m.scale.y = va.distanceTo(vb);
-      m.quaternion.setFromUnitVectors(X, vb.clone().sub(va).normalize());
-      if (this.balls.length) {
-        this.balls[2 * i].position.copy(va); this.balls[2 * i + 1].position.copy(vb);
-        const c = alert && i === f.rod && f.gap < 7 ? colorOf(f.gap) : null;
-        m.material.color.setHex(c ?? 0xc9d2d4); m.material.emissive.setHex(c ?? 0); m.material.emissiveIntensity = 0.6;
-      }
-    });
-    this.horns.forEach((h, i) => (h.rotation.z = f.motors[i]));
+// Frames to play, the original as a ghost, whether this run may knock, and the curves under it.
+function playing() {
+  const c = cur();
+  switch (c.kind) {
+    case "move": return { main: c.frames[S.on ? "safeshell" : "original"], ghost: S.on && S.inside && c.frames.original, raw: !S.on,
+      curves: [["Original", RED, c.frames.original.map((f) => f.gap), !S.on], ["SafeShell", TEAL, c.frames.safeshell.map((f) => f.gap), S.on]] };
+    case "balance": { const L = bal[c.id].levels; return { main: L[S.level].frames, ghost: S.level > 0 && L[0].frames, raw: S.level === 0 }; }
+    case "room": return { main: headbang.runs.original };
+    case "nod": return { main: sim.nod.frames };
+    case "predict": return { main: fear.runs.original, raw: true, curves: c.curves };
+    case "rods": return { main: sway.runs.original, raw: true, curves: [["Rods to shell", WHITE, sway.runs.original.map((f) => f.gap)]] };
+    case "mode": {
+      if (c.mode === "check") return { main: HB[0].frames, raw: true, curves: [["Head to shell, as commanded", WHITE, sim.modes.original.command]] };
+      const g = c.mode === "guard";
+      return { main: g ? guard.frames : HB[1].frames, ghost: HB[0].frames, range: [-32, 32],
+        curves: [["Original tilt", RED, sim.modes.original.pitch, false], [g ? "Guard" : "Protect", TEAL, sim.modes[c.mode].pitch]] };
+    }
+    default: return { main: HB[1].frames };
   }
 }
-const rig = new Rig(false), ghost = new Rig(true);
-const spark = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: RED, transparent: true, depthTest: false }));
-spark.renderOrder = 9; body.add(spark);
+let P = null;
 
-// Tour objects: collision shapes, command ghost, closest-point line, cushion on the rim, command paths.
-const shape = (tri, color, opacity) => {
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(tri, 3)); g.computeVertexNormals();
-  return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, flatShading: true, transparent: true, opacity, depthWrite: false }));
-};
-const tour = { measure: new THREE.Group(), predict: new THREE.Group(), room: new THREE.Group(), steer: new THREE.Group() };
-for (const g of Object.values(tour)) { g.visible = false; body.add(g); }
-const HUES = [0x4fc3f7, 0x7e8cff, 0x4dd0b5, 0xb388ff, 0x64b5f6, 0x81c784, 0x9fa8da];
-explain.hulls.shell.forEach((h, i) => tour.measure.add(shape(h, HUES[i], 0.3)));
-const hullHead = still(new THREE.Group()); hullHead.add(shape(explain.hulls.head, AMBER, 0.35)); tour.measure.add(hullHead);
-const stick = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 1, 10), new THREE.MeshBasicMaterial({ color: WHITE, depthTest: false }));
-const ends = [0, 1].map(() => new THREE.Mesh(new THREE.SphereGeometry(3, 16, 12), new THREE.MeshBasicMaterial({ color: WHITE, depthTest: false })));
-for (const m of [stick, ...ends]) { m.renderOrder = 10; tour.measure.add(m); }
-const cmdHead = still(new THREE.Group()); tour.predict.add(cmdHead);
-for (const k of ["light", "dark"]) mesh(`head_${k}`, new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.2, depthWrite: false }), cmdHead);
-const rimCurve = new THREE.CatmullRomCurve3(explain.rim.map((p) => new THREE.Vector3(...p)));
-const cushion = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.45, depthWrite: false }));
-cushion.renderOrder = 8; tour.room.add(cushion);
-const setHead = (o, m) => { o.matrix.copy(row12(m)); o.matrix.elements[14] += robot.headZ; o.matrixWorldNeedsUpdate = true; };
-// Path of the back of the head, where Fear hits, as commanded.
-const hitAt = (() => { const F = explain.fear.original, k = F.robotGap.indexOf(Math.min(...F.robotGap)); const m = row12(motions[4].runs.original[k].head); m.elements[14] += robot.headZ; return new THREE.Vector3(...F.onHead[k]).applyMatrix4(m.invert()); })();
-const beads = {};
-for (const [k, c] of [["original", RED], ["safeshell", TEAL]]) {
-  const P = explain.fear[k].command.map((m) => { const M = row12(m); M.elements[14] += robot.headZ; return hitAt.clone().applyMatrix4(M); });
-  const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 500, 0.9, 8), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.8, depthTest: false }));
-  const bead = new THREE.Mesh(new THREE.SphereGeometry(3.4, 16, 12), new THREE.MeshBasicMaterial({ color: c, depthTest: false }));
-  line.renderOrder = 9; bead.renderOrder = 10; tour.steer.add(line, bead); beads[k] = { P, bead };
+function gauges(rows) {
+  $("#gauges").hidden = !rows;
+  if (rows) $("#gauges").innerHTML = rows.map(([n, v, pct, c]) => `<dt>${n}</dt><div class="bar" style="--c:${css(c)}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div><dd>${v}</dd>`).join("");
 }
-const needAt = (v) => { const { speed, mm } = explain.room, x = Math.min(v / (speed[1] - speed[0]), speed.length - 1.001), i = Math.floor(x); return mm[i] + (mm[i + 1] - mm[i]) * (x - i); };
-let cushionR = -1;
-function setCushion(r) { if (Math.abs(r - cushionR) < 0.05) return; cushionR = r; cushion.geometry.dispose(); cushion.geometry = new THREE.TubeGeometry(rimCurve, 60, Math.max(r, 0.3), 16); }
-// Time in the original Headbang when the head, on its first way in, is `mm` from the shell.
-function timeAtGap(mm) {
-  const F = motions[1].runs.original, low = F.findIndex((f) => f.gap < 0);
-  let i = low; while (i > 0 && F[i].gap < mm) i--;
-  return (i + (F[i].gap - mm) / (F[i].gap - F[i + 1].gap)) / motions[1].rate;
-}
+const kept = (x) => [["Amplitude", `${x.amplitude} %`, x.amplitude, TEAL], ["Speed", `${x.speed} %`, x.speed, TEAL]];
 
-const lerp = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
-function frameAt(run, t) {
-  const { runs, rate } = motions[S.round], F = runs[run], x = Math.min(Math.max(t * rate, 0), F.length - 1.001), i = Math.floor(x), a = F[i], b = F[i + 1];
-  const f = {}; for (const k of ["head", "low", "top", "motors", "ant"]) f[k] = lerp(a[k], b[k], x - i);
-  [f.gap, f.yaw] = lerp([a.gap, a.yaw], [b.gap, b.yaw], x - i);
-  f.at = a.at; f.rod = a.rod; return f;
+// Rebuild the card from the state.
+function draw() {
+  const c = cur(); P = playing();
+  $("#title").textContent = c.kind === "move" && S.on ? c.cleared : c.title;
+  $("#source").textContent = c.real ? "Recorded on a real robot" : "Simulated with SafeShell"; $("#source").hidden = !c.part;
+  $("#text").textContent = c.kind === "balance" ? LEVELS[S.level][1] : c.kind === "move" && S.on ? "SafeShell reshapes the path. The timing stays the same." : c.text ?? "";
+  $("#text").hidden = !$("#text").textContent;
+  $$("#tabs button").forEach((b, i) => b.setAttribute("aria-pressed", i === S.tab));
+  $$("#chapters button").forEach((b) => (b.textContent === c.ch ? (b.setAttribute("aria-current", "true"), b.parentElement.scrollTo({ left: b.offsetLeft - 8 })) : b.removeAttribute("aria-current")));
+  $("#switches").hidden = !c.filter;
+  $$("[data-on]").forEach((b) => b.setAttribute("aria-pressed", !!+b.dataset.on === S.on));
+  $$("[data-inside]").forEach((b) => b.setAttribute("aria-pressed", !!+b.dataset.inside === S.inside));
+  $("#speed-row").hidden = c.kind !== "room"; $("#level-row").hidden = c.kind !== "balance";
+  $("#level-out").textContent = LEVELS[S.level][0];
+  if (c.kind === "balance") { const L = bal[c.id].levels[S.level]; gauges([["Room", L.gap > 0 ? `${L.gap.toFixed(1)} mm` : "hits", 5 * L.gap, L.gap > 0 ? TEAL : RED], ...kept(L)]); }
+  else gauges(c.kind === "nod" ? kept({ amplitude: 100, speed: 100 }) : c.kind === "mode" && c.mode !== "check" ? kept(sim.modes[c.mode]) : null);
+  $("#legend").hidden = $("#chart").hidden = !P.curves;
+  $("#legend").replaceChildren(...(P.curves ?? []).map(([n, col]) => { const li = document.createElement("li"); li.textContent = n; li.style.setProperty("--c", css(col)); return li; }));
+  const d = c.kind === "where" ? [["App", "sends poses"], ["Daemon", "adds tracking"], ["Motors", "move"]].map((x, i) => [...x, i === c.at]) : c.diagram;
+  $("#diagram").hidden = !d;
+  if (d) $("#diagram").innerHTML = d.map(([a, b, on]) => `<div class="${on ? "on" : ""}">${a}<small>${b}</small></div>`).join("<b>→</b>");
+  $("#pre").hidden = !c.code; $("#code").textContent = c.code ?? "";
+  $("#more").innerHTML = c.more ?? "";
+  $("#gap").hidden = !c.part || c.kind === "balance" || (c.kind === "move" && !S.inside);
+  $("#part").textContent = c.kind === "room" ? "room needed" : `${c.part === "head" ? "head" : "rod"} to shell`;
+  $("#back").disabled = S.i === 0; $("#back").style.visibility = S.i ? "" : "hidden";
+  const next = SCREENS[S.i + 1];
+  $("#next").textContent = !next ? "Get SafeShell" : next.ch === SCREENS[S.i].ch ? "Next" : next.ch;
+  resize();
 }
-const duration = () => motions[S.round].runs.original.length / motions[S.round].rate - 0.02;
-
-const FAR = [[720, -330, 340], [0, 0, 172], 1];
-const view = () => (S.phase === "reveal" ? [R().view, [0, 0, 145], 0.16] : S.phase === "learn" ? [L().view.map((v) => v * 1.12), [0, 0, 150], L().id === "measure" ? 0.05 : 0.2] : S.phase === "fix" ? [R().view.map((v) => v * 1.2), [0, 0, 150], 0.2] : FAR);
-const S = { lesson: 0, room: 0, round: 0, score: 0, turn: 1, phase: "watch", run: "original", t: 0, scrub: false, fly: 0, flash: 0, shell: 1, armed: true, sound: null };
-const R = () => ROUNDS[S.round], L = () => LESSONS[S.lesson];
-const lift = () => (innerHeight > innerWidth ? (S.phase === "reveal" ? 1.75 : 1.65) : 1.15);
-
-function go(phase) {
-  S.phase = phase; document.body.dataset.phase = phase;
-  S.run = ["fix", "score", "use"].includes(phase) ? "safeshell" : "original";
-  if (phase !== "score" && phase !== "use") S.t = 0;
-  S.armed = true;
-  S.fly = 1; syncRun();
-  $("#gap").hidden = !["reveal", "fix", "learn"].includes(phase);
+function show(i, tab = 0) {
+  Object.assign(S, { i, tab, t: 0, on: false, inside: SCREENS[i].filter ? false : true, armed: true, fly: 1 });
+  $("#tabs").hidden = !SCREENS[i].tabs;
+  $("#tabs").replaceChildren(...(SCREENS[i].tabs ?? []).map((t, k) => { const b = document.createElement("button"); b.textContent = t.label; b.onclick = () => { wake(); show(i, k); }; return b; }));
+  draw(); $("main").scrollTop = 0;
+  history.replaceState(null, "", i ? `#${CHAPTERS.indexOf(SCREENS[i].ch) + 1}` : location.pathname);
 }
-function syncRun() { $$("[data-run]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.run === S.run)); }
-function round(i) {
-  S.round = i; if (i === 0) S.score = 0;
-  $("#move").textContent = `${i + 1}/${ROUNDS.length} · ${R().name}`;
-  $("#part").textContent = `${R().answer === "head" ? "head" : "rod"} to shell`;
-  go("watch");
-}
-function lesson(i) {
-  S.lesson = i; S.round = L().id === "room" ? 1 : 4;
-  $("#move").textContent = `How it works · ${i + 1}/${LESSONS.length}`; $("#part").textContent = L().id === "room" ? "room needed" : "head to shell";
-  $("#learn-title").textContent = L().title; $("#learn-text").textContent = L().text;
-  $("#legend").replaceChildren(...(L().curves ?? []).map(([n, c]) => { const li = document.createElement("li"); li.textContent = n; li.style.setProperty("--c", css(c)); return li; }));
-  $("#legend").hidden = $("#learn-chart").hidden = !L().curves; $("#speed-row").hidden = L().id !== "room";
-  $("#learn-next").textContent = i === LESSONS.length - 1 ? "Use it in your app" : "Next";
-  go("learn"); if (L().id === "steer") S.run = "safeshell";
-}
-$("#learn-back").addEventListener("click", () => (S.lesson ? lesson(S.lesson - 1) : go("score")));
-$("#learn-next").addEventListener("click", () => (S.lesson < LESSONS.length - 1 ? lesson(S.lesson + 1) : go("use")));
-function way(k) {
-  $$("[data-way]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === k));
-  $("#way-text").textContent = WAYS[k][0]; $("#way-code").textContent = `pip install reachy-mini-safeshell\n\nimport reachy_mini_safeshell as safeshell\n${WAYS[k][1]}`;
-}
-$$("[data-way]").forEach((b) => b.addEventListener("click", () => way(b.dataset.way))); way("guard");
-$$("[data-guess]").forEach((b) => b.addEventListener("click", () => {
-  S.sound ??= new (window.AudioContext || window.webkitAudioContext)();
-  const right = b.dataset.guess === R().answer; S.score += right;
-  $("#verdict").textContent = (right ? "Yes! " : "") + R().verdict;
-  $("#why").textContent = R().why; $("#fixed").textContent = R().fixed ?? "";
-  const next = $("#reveal-next"), last = S.round === ROUNDS.length - 1;
-  next.dataset.to = R().hit === null ? "next" : "fix"; next.textContent = R().hit === null ? "Next move" : "Turn on SafeShell";
-  $("#fix-next").textContent = last ? "See my score" : "Next move";
-  go("reveal");
-}));
-$$("[data-to]").forEach((b) => b.addEventListener("click", () => {
-  if (b.dataset.to === "again") return round(0);
-  if (b.dataset.to === "learn") return lesson(0);
-  if (b.dataset.to !== "next") return go(b.dataset.to);
-  if (S.round < ROUNDS.length - 1) return round(S.round + 1);
-  $("#score").textContent = `You spotted ${S.score} of ${ROUNDS.length}`; go("score");
-}));
-$$("[data-run]").forEach((b) => b.addEventListener("click", () => { S.run = b.dataset.run; syncRun(); }));
+const wake = () => (S.sound ??= new (window.AudioContext || window.webkitAudioContext)());
+$("#chapters").replaceChildren(...CHAPTERS.map((ch) => { const b = document.createElement("button"); b.textContent = ch; b.onclick = () => show(SCREENS.findIndex((s) => s.ch === ch)); return b; }));
+$("#back").onclick = () => show(S.i - 1);
+$("#next").onclick = () => { wake(); S.i < SCREENS.length - 1 ? show(S.i + 1) : window.open("https://github.com/cpoisson/reachy-mini-safeshell", "_blank", "noopener"); };
+$$("[data-on]").forEach((b) => (b.onclick = () => { wake(); S.on = !!+b.dataset.on; draw(); }));
+$$("[data-inside]").forEach((b) => (b.onclick = () => { wake(); S.inside = !!+b.dataset.inside; S.fly = 1; draw(); }));
+$("#level").oninput = (e) => { S.level = +e.target.value; draw(); };
 controls.addEventListener("start", () => (S.fly = 0));
 
 function knock() {
@@ -231,84 +136,90 @@ function knock() {
   o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.13);
 }
 
-const TOP = 14; // mm, top of the charts
-// curves: [colour, gaps, highlighted]; danger: height of the red band
-function drawChart(el, curves, danger) {
-  const w = el.clientWidth, h = el.clientHeight, r = devicePixelRatio || 1, c = el.getContext("2d");
+const chart = $("#chart"), duration = () => (P.main.length - 1) / RATE - 0.001;
+function drawChart() {
+  const w = chart.clientWidth, h = chart.clientHeight, r = devicePixelRatio || 1, c = chart.getContext("2d");
   if (!w) return;
-  if (el.width !== Math.round(w * r)) { el.width = Math.round(w * r); el.height = Math.round(h * r); }
+  if (chart.width !== Math.round(w * r)) { chart.width = Math.round(w * r); chart.height = Math.round(h * r); }
   c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, w, h);
-  const y = (g) => h - 4 - (Math.min(Math.max(g, 0), TOP) / TOP) * (h - 10);
-  c.fillStyle = "#ff5a4d2e"; c.fillRect(0, y(danger), w, h - y(danger));
-  for (const [col, G, on] of curves) {
-    c.beginPath(); G.forEach((g, i) => c.lineTo((i / motions[S.round].rate / duration()) * w, y(g)));
-    c.strokeStyle = css(col); c.globalAlpha = on ? 1 : 0.4; c.lineWidth = on ? 2.5 : 1.5; c.stroke();
+  const [lo, hi] = P.range ?? [0, 14], y = (g) => h - 4 - ((Math.min(Math.max(g, lo), hi) - lo) / (hi - lo)) * (h - 10);
+  if (!P.range) { const d = y(Math.max(cur().hit, 1)); c.fillStyle = "#ff5a4d38"; c.fillRect(0, d, w, h - d); }
+  for (const [, col, G, strong = true] of P.curves) {
+    c.beginPath(); G.forEach((g, i) => c.lineTo((i / RATE / duration()) * w, y(g)));
+    c.strokeStyle = css(col); c.globalAlpha = strong ? 1 : 0.55; c.lineWidth = strong ? 2.5 : 1.5; c.stroke();
   }
   c.globalAlpha = 1; c.fillStyle = "#fff"; c.fillRect((S.t / duration()) * w - 1, 0, 2, h);
 }
-for (const el of [$("#chart"), $("#learn-chart")]) {
-  const seek = (e) => { const b = el.getBoundingClientRect(); S.t = Math.min(Math.max((e.clientX - b.left) / b.width, 0), 1) * duration(); };
-  el.addEventListener("pointerdown", (e) => { S.scrub = true; el.setPointerCapture(e.pointerId); seek(e); });
-  el.addEventListener("pointermove", (e) => S.scrub && seek(e));
-  for (const n of ["pointerup", "pointercancel"]) el.addEventListener(n, () => (S.scrub = false));
+const seek = (e) => { const b = chart.getBoundingClientRect(); S.t = Math.min(Math.max((e.clientX - b.left) / b.width, 0), 1) * duration(); };
+chart.addEventListener("pointerdown", (e) => { S.scrub = true; chart.setPointerCapture(e.pointerId); seek(e); });
+chart.addEventListener("pointermove", (e) => S.scrub && seek(e));
+for (const n of ["pointerup", "pointercancel"]) chart.addEventListener(n, () => (S.scrub = false));
+
+const lerp = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
+function frameAt(F, t) {
+  const x = Math.min(Math.max(t * RATE, 0), F.length - 1.001), i = Math.floor(x), a = F[i], b = F[i + 1], f = { at: a.at, rod: a.rod };
+  for (const k of ["head", "low", "top", "motors", "ant"]) f[k] = lerp(a[k], b[k], x - i);
+  [f.gap, f.yaw] = lerp([a.gap, a.yaw], [b.gap, b.yaw], x - i);
+  return f;
+}
+function roomAt(v) { const { speed, mm } = explain.room, x = Math.min(v / (speed[1] - speed[0]), speed.length - 1.001), i = Math.floor(x); return mm[i] + (mm[i + 1] - mm[i]) * (x - i); }
+// When the recorded Headbang, on its first way in, is `mm` from the shell.
+function timeAtGap(mm) {
+  const F = headbang.runs.original; let i = F.findIndex((f) => f.gap < 0);
+  while (i > 0 && F[i].gap < mm) i--;
+  return (i + (F[i].gap - mm) / (F[i].gap - F[i + 1].gap)) / RATE;
 }
 
 function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
-  // keep the robot above the card
-  camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.13, innerWidth, innerHeight);
-  if (S.fly === 0) S.fly = 1;
+  // The robot is centred in what the card leaves free: beside it on a wide screen, above it otherwise.
+  const m = $("main"), wide = innerWidth >= 900;
+  S.card = wide ? 0 : m.offsetHeight / innerHeight;
+  camera.setViewOffset(innerWidth, innerHeight, wide ? (innerWidth - m.offsetLeft) / 2 : 0, wide ? -20 : innerHeight * Math.max(0, S.card / 2 - 0.03), innerWidth, innerHeight);
+  S.fly = 1;
 }
 addEventListener("resize", resize);
 
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-function teach(id, f) {
-  const i = Math.min(Math.round(S.t * motions[S.round].rate), motions[S.round].runs.original.length - 1);
-  if (id === "measure") {
-    setHead(hullHead, f.head);
-    va.fromArray(explain.fear.original.onHead[i]); vb.fromArray(motions[4].runs.original[i].at);
-    ends[0].position.copy(va); ends[1].position.copy(vb);
-    stick.position.copy(va).add(vb).multiplyScalar(0.5); stick.scale.y = Math.max(va.distanceTo(vb), 0.1);
-    stick.quaternion.setFromUnitVectors(X, vb.clone().sub(va).normalize());
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, pos = new THREE.Vector3(), tgt = new THREE.Vector3();
+function step(dt, render = true) {
+  const c = cur(), see = !!c.part && S.inside, k = calm ? 1 : 1 - Math.exp(-dt * 3.2);
+  let f = frameAt(P.main, S.t);
+  if (c.kind === "room") {
+    const v = +$("#speed").value; S.room += (roomAt(v) - S.room) * (calm ? 1 : 1 - Math.exp(-dt * 8));
+    S.t = timeAtGap(S.room); setCushion(S.room); $("#speed-out").textContent = `${v} mm/s`;
+  } else if (!S.scrub) {
+    S.t += dt * (!see ? 1 : c.kind === "balance" || c.kind === "nod" ? 0.6 : f.gap < WATCH ? 0.13 : 0.45);
+    if (S.t >= duration()) { S.t = 0; if (c.kind === "move" && !S.inside) { S.inside = true; S.fly = 1; draw(); } } // full speed once, then inside
   }
-  if (id === "predict") setHead(cmdHead, explain.fear.original.command[i]);
-  if (id === "steer") for (const k in beads) beads[k].bead.position.copy(beads[k].P[i]);
-}
-const pos = new THREE.Vector3(), tgt = new THREE.Vector3();
-function step(dt, draw = true) {
-  let f = frameAt(S.run, S.t);
-  const slow = S.phase === "reveal" ? (f.gap < 4 ? 0.12 : 0.45) : S.phase === "learn" ? (f.gap < 6 ? 0.15 : 0.4) : S.phase === "fix" ? 0.4 : 1;
-  if (!S.scrub) { S.t += dt * slow; if (S.t >= duration()) S.t = 0; }
-  const learn = S.phase === "learn" && L().id;
-  if (learn === "room") { const v = +$("#speed").value; S.room += (needAt(v) - S.room) * (calm ? 1 : 1 - Math.exp(-dt * 8)); S.t = timeAtGap(S.room); setCushion(S.room); $("#speed-out").textContent = `${v} mm/s`; }
-  f = frameAt(S.run, S.t);
-  const see = S.phase === "reveal" || S.phase === "fix" || !!learn, g = f.gap;
-  for (const k in tour) tour[k].visible = k === learn;
-  if (learn && learn !== "room") teach(learn, f);
-  S.turn += ((see ? 0 : 1) - S.turn) * (1 - Math.exp(-dt * 4)); body.rotation.z = f.yaw * S.turn; // close up, the view stays with the body
-  rig.pose(f, see);
-  ghost.group.visible = S.phase === "fix" && S.run === "safeshell";
-  if (ghost.group.visible) ghost.pose(frameAt("original", S.t));
-  if (isHit(g) && S.armed) { S.armed = false; if (see && learn !== "room") { S.flash = 1; knock(); } }
-  if (g > (R().hit ?? 0) + 1.5) S.armed = true;
+  f = frameAt(P.main, S.t);
+  const hit = P.raw && f.gap < c.hit, colour = hit ? RED : f.gap < WATCH ? AMBER : TEAL;
+  S.turn += ((see ? 0 : 1) - S.turn) * k; body.rotation.z = f.yaw * S.turn; // close up, the view stays with the body
+  rig.pose(f, see && f.gap < 7 ? colour : null);
+  ghost.group.visible = !!P.ghost; if (P.ghost) ghost.pose(frameAt(P.ghost, S.t));
+  cushion.visible = c.kind === "room"; cmdHead.visible = c.kind === "predict";
+  if (cmdHead.visible) setHead(cmdHead, explain.fear.original.command[Math.min(Math.round(S.t * RATE), explain.fear.original.command.length - 1)]);
+  if (hit && S.armed) { S.armed = false; S.flash = 1; knock(); }
+  if (f.gap > (c.hit ?? 0) + 1.5) S.armed = true;
   S.flash = Math.max(0, S.flash - dt * 1.6);
-  spark.visible = see && g < WATCH && learn !== "measure" && learn !== "room"; spark.position.fromArray(f.at);
-  spark.scale.setScalar(2.2 + 9 * S.flash); spark.material.opacity = 0.9 - 0.5 * S.flash; spark.material.color.setHex(colorOf(g));
-  if (see) { $("#mm").textContent = `${Math.max(g, 0).toFixed(1)} mm`; $("#mm").style.color = css(learn === "room" ? AMBER : colorOf(g)); }
-  const [p, q, op] = view(), k = calm ? 1 : 1 - Math.exp(-dt * 3.2);
-  S.shell += (op - S.shell) * k; MAT.shell.opacity = S.shell; MAT.shell.depthWrite = S.shell > 0.9;
+  spark.visible = see && f.gap < WATCH && c.kind !== "room"; spark.position.fromArray(f.at);
+  spark.scale.setScalar(2.2 + 9 * S.flash); spark.material.opacity = 0.9 - 0.5 * S.flash; spark.material.color.setHex(colour);
+  $("#mm").textContent = `${Math.max(f.gap, 0).toFixed(1)} mm`; $("#mm").style.color = css(c.kind === "room" ? AMBER : colour);
+  S.shell += ((see ? 0.18 : 1) - S.shell) * k; MAT.shell.opacity = S.shell; MAT.shell.depthWrite = S.shell > 0.9;
   if (S.fly) {
-    tgt.fromArray(q); pos.fromArray(p).sub(tgt).multiplyScalar(lift()).add(tgt);
+    // Back off so that the robot, about 1.6 card-free screens tall when close, stays in the free area.
+    const free = 1 - S.card, tall = innerHeight > innerWidth, zoom = see ? Math.max(tall ? 1.75 : 1.25, 0.72 / free) : Math.max(tall ? 1.6 : 1.05, 0.72 / free);
+    tgt.set(0, 0, see ? 150 : 172); pos.fromArray(see ? c.view : FAR).sub(tgt).multiplyScalar(zoom).add(tgt);
     camera.position.lerp(pos, k); controls.target.lerp(tgt, k);
     if (camera.position.distanceTo(pos) < 0.5) S.fly = 0;
   }
   controls.update();
-  if (S.phase === "fix") drawChart($("#chart"), [["original", RED], ["safeshell", TEAL]].map(([k, c]) => [c, motions[S.round].runs[k].map((x) => x.gap), k === S.run]), R().hit);
-  if (S.phase === "learn" && L().curves) drawChart($("#learn-chart"), L().curves.map(([, c, run, key]) => [c, explain.fear[run][key], true]), R().hit);
-  if (draw) renderer.render(scene, camera);
+  if (P.curves) drawChart();
+  if (render) renderer.render(scene, camera);
 }
-window.demo = { S, ROUNDS, motions, step, LESSONS };
-resize(); round(0); if (location.hash === "#how") lesson(0); camera.position.set(...FAR[0]).multiplyScalar(lift()); controls.target.set(...FAR[1]);
+const start = CHAPTERS[+location.hash.slice(1) - 1];
+show(start ? SCREENS.findIndex((s) => s.ch === start) : 0);
+camera.position.set(...FAR).multiplyScalar(1.4); controls.target.set(0, 0, 172);
+window.demo = { S, SCREENS, show, step, playing };
 let last = performance.now();
 renderer.setAnimationLoop((now) => { const dt = Math.min((now - last) / 1000, 0.05); last = now; step(dt); });

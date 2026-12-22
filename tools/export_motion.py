@@ -1,9 +1,9 @@
 """Export robot recordings of a move for the page: head pose, rods, antennas and rod-to-rim gap per frame.
 
-Run with the Python environment of reachy_mini_collisions_study, whose logs and rod model it reads:
+Reads the robot logs and the rod model of reachy_mini_collisions_study. In an environment with reachy_mini,
+reachy-mini-safeshell, scipy and coal:
 
-    STUDY=../reachy_mini_collisions_study
-    PYTHONPATH=$STUDY $STUDY/.venv/bin/python tools/export_motion.py
+    PYTHONPATH=../reachy_mini_collisions_study python tools/export_motion.py
 
 Lengths are in mm, in the frame that turns with the body (z up). Rod gap: distance from the rod's axis to the rim
 band of Pollen's shell mesh, minus the rod's 2.5 mm radius. Head gap: SafeShell's clearance on the pollen-fine meshes.
@@ -28,7 +28,6 @@ RATE = 50.0
 SCENES = {  # part: what the gap measures; the protected run is None when SafeShell leaves the move unchanged
     "sway": ("rods", "20261218-180641_side_to_side_sway_off", "20261218-180654_side_to_side_sway_v2"),
     "headbang": ("head", "20261217-223707_headbanger_combo_off", "20261217-223720_headbanger_combo_v2"),
-    "downcast": ("rods", "20261217-202812_downcast1_off", None),
     "lonely": ("head", "20261217-223451_lonely1_off", "20261217-223506_lonely1_v2"),
     "fear": ("head", "20261217-223538_fear1_off", "20261217-223546_fear1_v2"),
 }
@@ -83,12 +82,20 @@ def closest_on_rim(lip, a, b, i_az):
 
 def export(run, ts, part):
     t, T, ant, _ = recording(run)
-    T, ant = resample(t, T, ant, ts)
+    frames = pose_frames(*resample(t, T, ant, ts), part)
+    print(f"{run}: {len(frames)} frames, smallest {part} gap {min(f['gap'] for f in frames):.2f} mm")
+    return frames
+
+
+def pose_frames(T, ant, part):
+    """What the page draws for head poses T (body frame) and rows of (right antenna, left antenna, body yaw)."""
     kin, lip, rods = Kinematics(automatic_body_yaw=False), RodLip(), StewartRods()
     env = Envelope("pollen-fine")
     frames = []
     for X, a in zip(T, ant):
-        q = kin.ik(X, 0.0)[1:]
+        j = kin.ik(X, 0.0)[1:]
+        if np.all(np.isfinite(j)):
+            q = j  # else out of the motors' reach: keep the last angles
         low, top, horns = rods.ends(X, q)
         c, az, *_ = lip.per_rod(X, q)
         gap = np.asarray(c) - R_SHAFT * 1e3
@@ -104,7 +111,6 @@ def export(run, ts, part):
                            top=world(top).round(2).ravel().tolist(), motors=np.round(q, 4).tolist(),
                            ant=a[:2].round(3).tolist(), yaw=round(float(a[2]), 4), gap=round(d, 2), rod=i,
                            at=at.round(1).tolist()))
-    print(f"{run}: {len(frames)} frames, smallest {part} gap {min(f['gap'] for f in frames):.2f} mm")
     return frames
 
 

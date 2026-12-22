@@ -17,15 +17,14 @@ reachy_mini_makers:
 
 # Don't Bonk the Robot
 
-Five Reachy Mini moves. What hits the shell: the head, the rods below, or nothing? Guess, look inside in slow motion,
-then turn on [SafeShell](https://github.com/cpoisson/reachy-mini-safeshell). No robot needed.
+Four Reachy Mini moves that hit the robot's own shell, with and without
+[SafeShell](https://github.com/cpoisson/reachy-mini-safeshell). Then why it works that way: the balance between safe and
+expressive, five principles, ahead of time or live, and where to filter. No robot needed.
 
-Then see how SafeShell works in four steps: closest points, predicted motion, room for speed, early steering. The shapes,
-the prediction and the speed rule are computed by SafeShell itself. Add `#how` to the Space's direct URL to start there.
-
-Every move is a recording of one real Reachy Mini. Distances are computed from its measured poses and Pollen's meshes;
-hits are the ones its owner reported. The protected runs used development versions of SafeShell: the current version sends
-the same sway, and slightly different paths for the other moves (up to 7 mm on Headbang).
+The four moves are recordings of one real Reachy Mini; the hits are the ones its owner reported, and the distances come
+from its measured poses and Pollen's meshes. Their protected runs used development versions of SafeShell: the current
+version sends the same Sway, and slightly different paths for the others (up to 7.5 mm on Headbang). Screens marked
+"simulated" show the current filter's output, moved by its own model of the robot.
 
 Source: [cpoisson/reachy-mini-safeshell-demo](https://github.com/cpoisson/reachy-mini-safeshell-demo). Code: Apache-2.0.
 Robot model © Pollen Robotics, CC BY-NC-SA, see `data/LICENSE.md`. Community project, not affiliated with or endorsed by
