@@ -7,9 +7,9 @@ import { toCreasedNormals } from "./vendor/utils/BufferGeometryUtils.js";
 export const TEAL = 0x2fd6c3, AMBER = 0xffb03a, RED = 0xff5a4d, BLUE = 0x6fa8ff, WHITE = 0xf3efe6;
 export { THREE };
 const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); });
-export const [robot, gltf, explain, sim, sway, headbang, lonely, fear, waiting] = await Promise.all([
+export const [robot, gltf, explain, sim, sway, headbang, lonely, fear] = await Promise.all([
   json("data/robot.json"), new GLTFLoader().loadAsync("data/robot.glb"),
-  ...["explain", "sim", "sway", "headbang", "lonely", "fear", "waiting"].map((n) => json(`data/${n}.json`))])
+  ...["explain", "sim", "sway", "headbang", "lonely", "fear"].map((n) => json(`data/${n}.json`))])
   .catch((e) => { document.querySelector("#title").textContent = "The robot could not be loaded. Reload the page."; throw e; });
 
 export const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector("#stage"), antialias: true, alpha: true });
