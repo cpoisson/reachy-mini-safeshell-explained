@@ -11,7 +11,7 @@ h2{font-size:clamp(20px,2.6vw,27px);margin:0 0 10px;letter-spacing:-.01em}
 #gap span{color:var(--dim);font-size:14px}
 main{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(620px,calc(100% - 24px))}
 section{display:none;background:var(--card);border:1px solid #ffffff1a;border-radius:20px;padding:18px 20px;backdrop-filter:blur(12px)}
-body[data-phase=watch] [data-for=watch],body[data-phase=reveal] [data-for=reveal],body[data-phase=fix] [data-for=fix],body[data-phase=use] [data-for=use]{display:block}
+body[data-phase=watch] [data-for=watch],body[data-phase=reveal] [data-for=reveal],body[data-phase=fix] [data-for=fix],body[data-phase=score] [data-for=score],body[data-phase=learn] [data-for=learn],body[data-phase=use] [data-for=use]{display:block}
 section p{margin:0 0 12px;color:#d5dcdb}
 .fine{font-size:12.5px;color:var(--dim);margin:12px 0 0}
 .row{display:flex;flex-wrap:wrap;gap:10px}
@@ -21,9 +21,14 @@ button:hover,.btn:hover{background:#ffffff26}
 .go{background:var(--teal);color:#06231f;border-color:transparent}.go:hover{background:#5ee6d6}
 .switch{display:flex;flex:1.4;background:#0006;border-radius:12px}.switch button{border:0;background:none;padding:11px 10px}
 .switch button[aria-pressed=true]{background:var(--teal);color:#06231f}.switch button[data-run=original][aria-pressed=true]{background:var(--red);color:#2b0502}
-#chart{display:block;width:100%;height:88px;margin:0 0 12px;touch-action:none;cursor:ew-resize}
+#chart,#learn-chart{display:block;width:100%;height:88px;margin:0 0 12px;touch-action:none;cursor:ew-resize}
 pre{margin:0 0 12px;padding:12px;border-radius:12px;background:#0007;overflow:auto;font-size:14px}
 @media(max-width:480px){pre{font-size:11.5px}h1{max-width:9em;line-height:1.1}}
 body::before{content:"";position:fixed;inset:0 0 auto;height:130px;background:linear-gradient(#10181df2 35%,#10181d00);z-index:1;pointer-events:none}
 header,#gap{z-index:2}
-body[data-phase=use] #move{visibility:hidden}
+body:is([data-phase=score],[data-phase=use]) #move{visibility:hidden}
+[hidden]{display:none!important}
+[data-for=use] .switch{margin-bottom:12px}.switch button[data-way][aria-pressed=true]{background:var(--teal);color:#06231f}
+#legend{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;margin:0 0 8px;padding:0;font-size:14px;color:#d5dcdb}
+#legend li::before{content:"";display:inline-block;width:14px;height:4px;border-radius:2px;background:var(--c);margin-right:6px;vertical-align:middle}
+#speed-row{display:flex;align-items:center;gap:12px;margin:0 0 14px;font-weight:600}#speed{flex:1;min-width:80px;height:32px;accent-color:var(--teal)}#speed-out{min-width:5.5em;text-align:right;font-variant-numeric:tabular-nums}

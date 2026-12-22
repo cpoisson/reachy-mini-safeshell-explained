@@ -29,14 +29,24 @@
     <canvas id="chart" aria-label="Gap to the shell over time; drag to scrub"></canvas>
     <div class="row"><div class="switch" role="group"><button data-run="original">Original</button><button data-run="safeshell">SafeShell</button></div><button class="go" id="fix-next" data-to="next">Next move</button></div>
   </section>
-  <section data-for="use">
+  <section data-for="score">
     <h2 id="score"></h2>
-    <p>Protect your own app:</p>
-<pre><code>pip install reachy-mini-safeshell
-
-import reachy_mini_safeshell as safeshell
-safe = safeshell.guard(mini, rate_hz=60)
-safe.set_target(head, antennas, body_yaw)</code></pre>
+    <p>So how does SafeShell know?</p>
+    <div class="row"><button class="go" data-to="learn">See how it works</button><button data-to="again">Play again</button></div>
+  </section>
+  <section data-for="learn">
+    <h2 id="learn-title"></h2>
+    <p id="learn-text"></p>
+    <ul id="legend"></ul>
+    <canvas id="learn-chart" aria-label="Gap between head and shell over time; drag to scrub"></canvas>
+    <label id="speed-row">Head speed <input id="speed" type="range" min="0" max="250" step="5" value="60"><output id="speed-out"></output></label>
+    <div class="row"><button id="learn-back">Back</button><button class="go" id="learn-next">Next</button></div>
+  </section>
+  <section data-for="use">
+    <h2>Use it in your app</h2>
+    <div class="switch" role="group"><button data-way="check">Check</button><button data-way="protect">Protect</button><button data-way="guard">Guard</button></div>
+    <p id="way-text"></p>
+<pre><code id="way-code"></code></pre>
     <p>SafeShell reduces contact; slight touches can remain on some moves.</p>
     <div class="row"><a class="btn go" href="https://github.com/cpoisson/reachy-mini-safeshell" target="_blank" rel="noopener">Get SafeShell</a><button data-to="again">Play again</button></div>
     <p class="fine">Every move is a recording of one real Reachy Mini, protected by development versions of SafeShell. Community project, not affiliated with Pollen Robotics. Robot model © Pollen Robotics, CC BY-NC-SA.</p>

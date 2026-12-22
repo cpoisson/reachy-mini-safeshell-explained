@@ -20,6 +20,9 @@ reachy_mini_makers:
 Five Reachy Mini moves. What hits the shell: the head, the rods below, or nothing? Guess, look inside in slow motion,
 then turn on [SafeShell](https://github.com/cpoisson/reachy-mini-safeshell). No robot needed.
 
+Then see how SafeShell works in four steps: closest points, predicted motion, room for speed, early steering. The shapes,
+the prediction and the speed rule are computed by SafeShell itself. Add `#how` to the Space's direct URL to start there.
+
 Every move is a recording of one real Reachy Mini. Distances are computed from its measured poses and Pollen's meshes;
 hits are the ones its owner reported. The protected runs used development versions of SafeShell: the current version sends
 the same sway, and slightly different paths for the other moves (up to 7 mm on Headbang).

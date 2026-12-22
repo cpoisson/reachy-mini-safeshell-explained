@@ -29,8 +29,16 @@ const { chromium } = require("playwright-core");
       await p.click("[data-run=original]"); await p.click("#fix-next");
     }
     if ((await p.textContent("#score")) !== "You spotted 5 of 5") errors.push(`${name}: ${await p.textContent("#score")}`);
+    await p.click("[data-to=learn]");
+    for (const [id, at] of [["measure", 0.55], ["predict", 0.5], ["room", 0], ["steer", 0.5]]) {
+      if (id === "room") await p.fill("#speed", "150");
+      await shot(`how-${id}`, at);
+      if (id === "room" && (await p.textContent("#mm")) !== "5.6 mm") errors.push(`${name}: room ${await p.textContent("#mm")}`);
+      await p.click("#learn-next");
+    }
+    for (const w of ["check", "protect", "guard"]) await p.click(`[data-way=${w}]`);
     await shot("end", 1);
-    await p.click("[data-to=again]"); if (!(await p.textContent("#move")).startsWith("1/5")) errors.push("replay");
+    await p.click("[data-for=use] [data-to=again]"); if (!(await p.textContent("#move")).startsWith("1/5")) errors.push("replay");
     await p.close();
   }
   await b.close();
