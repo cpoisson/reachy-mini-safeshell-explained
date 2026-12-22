@@ -22,7 +22,7 @@ const SCREENS = [
   { ch: "Safe or expressive?", title: "Safe is easy if you stop dancing", kind: "balance", hit: 0, tabs: [
     { label: "Headbang", id: "headbang", part: "head", view: BACK }, { label: "Sway", id: "sway", part: "rods", view: FRONT }] },
   { ch: "Principles", part: "head", title: "1. A gentle touch is fine, a bonk is not", tabs: [
-    { label: "Resting", kind: "rest", real: true, view: SIDE, text: "Waiting rests on the shell, slowly. A fixed margin (red) pushes the head up. Today SafeShell allows this for the rods and four resting moves; the goal is any slow move." },
+    { label: "Resting", kind: "rest", real: true, view: SIDE, text: "Waiting rests on the shell, gently. SafeShell lets it, where a fixed margin (red) would push the head up." },
     { label: "Speed", kind: "room", view: BACK, text: "Speed makes the bonk. So the faster the head comes in, the earlier it must stop." }] },
   { ch: "Principles", kind: "nod", view: FRONT, part: "head", title: "2. Change as little as possible",
     text: `Nod is already safe, so it comes out untouched, like ${sim.library.unchanged} of Pollen's ${sim.library.moves} moves. When SafeShell must correct, it gives up height and tilt before sway and turn.` },
@@ -50,7 +50,7 @@ const SCREENS = [
     { label: "Daemon", title: "In the daemon: prototype, on hold", chain: [["App"], ["Daemon", "adds tracking"], ["SafeShell", "", true], ["Motors"]],
       pros: ["Protects the head poses of every app", "Sees the final pose, tracking included"], cons: ["Too slow today: up to 20.7 ms in a test, for a 20 ms loop", "More integration work required"] }] },
   { ch: "Try it", kind: "next", view: FAR, title: "Try it, and what's next", code: "pip install reachy-mini-safeshell", more: `
-    <h3>Limits</h3><ul><li>Tuned on one robot. Slight touches can remain, to keep moves alive.</li><li>Check looks at the head, not the rods.</li><li>A slow head is still kept a few millimetres away, except in four resting moves.</li></ul>
+    <h3>Limits</h3><ul><li>Tuned on one robot. Slight touches can remain, to keep moves alive.</li><li>Check looks at the head, not the rods.</li><li>Resting on the shell works for four listed moves only. Other slow moves stop a few millimetres short.</li></ul>
     <h3>Next steps</h3><ul><li>Let speed alone decide, so any move can touch gently.</li><li>Remove the last touches without losing expression.</li><li>Make the filter faster on the robot, then return to the daemon with Pollen.</li><li>Try it on more Reachy Minis.</li></ul>
     <p class="fine">The moves and Fear's curves were recorded on one real Reachy Mini, protected by development versions of SafeShell. The other scenes are simulated with SafeShell ${sim.version}. Community project, not affiliated with or endorsed by Pollen Robotics. Robot model © Pollen Robotics, CC BY-NC-SA.</p>` },
 ];
