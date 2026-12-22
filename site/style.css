@@ -23,4 +23,7 @@ button:hover,.btn:hover{background:#ffffff26}
 .switch button[aria-pressed=true]{background:var(--teal);color:#06231f}.switch button[data-run=original][aria-pressed=true]{background:var(--red);color:#2b0502}
 #chart{display:block;width:100%;height:88px;margin:0 0 12px;touch-action:none;cursor:ew-resize}
 pre{margin:0 0 12px;padding:12px;border-radius:12px;background:#0007;overflow:auto;font-size:14px}
-@media(max-width:480px){pre{font-size:11.5px}header p{display:none}h1{max-width:9em;line-height:1.1}}
+@media(max-width:480px){pre{font-size:11.5px}h1{max-width:9em;line-height:1.1}}
+body::before{content:"";position:fixed;inset:0 0 auto;height:130px;background:linear-gradient(#10181df2 35%,#10181d00);z-index:1;pointer-events:none}
+header,#gap{z-index:2}
+body[data-phase=use] #move{visibility:hidden}

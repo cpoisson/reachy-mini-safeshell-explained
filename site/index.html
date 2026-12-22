@@ -11,8 +11,8 @@
 </head>
 <body data-phase="watch">
 <canvas id="stage" aria-label="3D view of Reachy Mini dancing"></canvas>
-<header><h1>Don't Bonk the Robot</h1><p id="move">Side-to-side sway</p></header>
-<div id="gap" hidden><output id="mm"></output><span>rod to shell</span></div>
+<header><h1>Don't Bonk the Robot</h1><p id="move"></p></header>
+<div id="gap" hidden><output id="mm"></output><span id="part"></span></div>
 <main>
   <section data-for="watch">
     <h2>What hits the shell?</h2>
@@ -20,25 +20,26 @@
   </section>
   <section data-for="reveal">
     <h2 id="verdict"></h2>
-    <p>The head keeps more than 1.5 cm of room. The rods that carry it swing into the rim, on both sides.</p>
-    <div class="row"><button class="go" data-to="fix">Turn on SafeShell</button></div>
+    <p id="why"></p>
+    <div class="row"><button class="go" id="reveal-next" data-to="fix">Turn on SafeShell</button></div>
   </section>
   <section data-for="fix">
-    <h2>Same dance. No bonk.</h2>
-    <p>SafeShell reshapes the path to clear the rim. The timing stays the same.</p>
-    <canvas id="chart" aria-label="Rod-to-shell gap over time; drag to scrub"></canvas>
-    <div class="row"><div class="switch" role="group"><button data-run="original">Original</button><button data-run="safeshell">SafeShell</button></div><button class="go" data-to="use">Use it in your app</button></div>
+    <h2>Same move. No bonk.</h2>
+    <p id="fixed"></p>
+    <canvas id="chart" aria-label="Gap to the shell over time; drag to scrub"></canvas>
+    <div class="row"><div class="switch" role="group"><button data-run="original">Original</button><button data-run="safeshell">SafeShell</button></div><button class="go" id="fix-next" data-to="next">Next move</button></div>
   </section>
   <section data-for="use">
-    <h2>Protect your app</h2>
+    <h2 id="score"></h2>
+    <p>Protect your own app:</p>
 <pre><code>pip install reachy-mini-safeshell
 
 import reachy_mini_safeshell as safeshell
 safe = safeshell.guard(mini, rate_hz=60)
 safe.set_target(head, antennas, body_yaw)</code></pre>
     <p>SafeShell reduces contact; slight touches can remain on some moves.</p>
-    <div class="row"><a class="btn go" href="https://github.com/cpoisson/reachy-mini-safeshell" target="_blank" rel="noopener">Get SafeShell</a><button data-to="watch">Play again</button></div>
-    <p class="fine">Both dances are recordings of one real Reachy Mini. Community project, not affiliated with Pollen Robotics. Robot model © Pollen Robotics, CC BY-NC-SA.</p>
+    <div class="row"><a class="btn go" href="https://github.com/cpoisson/reachy-mini-safeshell" target="_blank" rel="noopener">Get SafeShell</a><button data-to="again">Play again</button></div>
+    <p class="fine">Every move is a recording of one real Reachy Mini, protected by development versions of SafeShell. Community project, not affiliated with Pollen Robotics. Robot model © Pollen Robotics, CC BY-NC-SA.</p>
   </section>
 </main>
 <script type="module" src="main.js"></script>

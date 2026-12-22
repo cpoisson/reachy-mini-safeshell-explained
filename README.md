@@ -1,7 +1,7 @@
 # reachy-mini-safeshell-demo
 
 Browser demo of [SafeShell](https://github.com/cpoisson/reachy-mini-safeshell): guess what hits Reachy Mini's shell, look
-inside in slow motion, then see the same dance protected. It is a static page; `site/` is the Hugging Face Space.
+inside in slow motion, then see the same move protected. It is a static page; `site/` is the Hugging Face Space.
 
 ```sh
 python3 -m http.server 8123 -d site    # run it

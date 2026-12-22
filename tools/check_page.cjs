@@ -12,15 +12,25 @@ const { chromium } = require("playwright-core");
     await p.goto(url); await p.waitForFunction(() => window.demo, null, { timeout: 30000 });
     // at: seconds into the move, after the camera has settled
     const shot = async (tag, at) => {
-      await p.evaluate((at) => { for (let i = 0; i < 90; i++) demo.step(0.05); demo.S.t = at; demo.step(0); }, at);
+      await p.evaluate((at) => { for (let i = 0; i < 90; i++) demo.step(0.05, false); demo.S.t = at; demo.step(0); }, at);
       await p.screenshot({ path: `${out}/${name}-${tag}.png` });
     };
-    await shot("1-watch", 0.8);
-    await p.click("[data-guess=nothing]"); await shot("2-reveal", 5.61);
-    if (!/^[01]\.\d mm$/.test(await p.textContent("#mm"))) errors.push(`${name}: expected a near contact, got ${await p.textContent("#mm")}`);
-    await p.click("[data-to=fix]"); await shot("3-fix", 5.61);
-    const g = parseFloat(await p.textContent("#mm")); if (!(g > 4)) errors.push(`${name}: SafeShell gap ${g}`);
-    await p.click("[data-run=original]"); await p.click("[data-to=use]"); await shot("4-use", 2);
+    const rounds = await p.evaluate(() => demo.ROUNDS.map((r, i) => {
+      const f = demo.motions[i].runs.original, k = f.reduce((m, x, j) => (x.gap < f[m].gap ? j : m), 0);
+      return { id: r.id, answer: r.answer, hit: r.hit, at: k / demo.motions[i].rate };
+    }));
+    for (const r of rounds) {
+      const red = () => p.evaluate(() => document.querySelector("#mm").style.color === "rgb(255, 90, 77)");
+      await shot(`${r.id}-1`, r.at); await p.click(`[data-guess=${r.answer}]`); await shot(`${r.id}-2`, r.at);
+      if ((await red()) !== (r.hit !== null)) errors.push(`${name} ${r.id}: hit colour is wrong`);
+      await p.click("#reveal-next");
+      if (r.hit === null) continue;
+      await shot(`${r.id}-3`, r.at); if (await red()) errors.push(`${name} ${r.id}: SafeShell shows a hit`);
+      await p.click("[data-run=original]"); await p.click("#fix-next");
+    }
+    if ((await p.textContent("#score")) !== "You spotted 5 of 5") errors.push(`${name}: ${await p.textContent("#score")}`);
+    await shot("end", 1);
+    await p.click("[data-to=again]"); if (!(await p.textContent("#move")).startsWith("1/5")) errors.push("replay");
     await p.close();
   }
   await b.close();

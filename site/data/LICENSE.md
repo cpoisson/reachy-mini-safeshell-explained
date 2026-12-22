@@ -4,4 +4,4 @@
 
 Attribution: Reachy Mini design files © Pollen Robotics, https://github.com/pollen-robotics/reachy_mini. Licence text: https://creativecommons.org/licenses/by-nc-sa/4.0/
 
-`sway.json` holds recordings of the author's robot playing a dance from Pollen's `reachy_mini_dances_library`.
+The other JSON files are recordings of the author's robot playing moves from Pollen's dances and emotions libraries.

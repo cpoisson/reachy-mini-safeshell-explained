@@ -5,8 +5,9 @@ Run with the Python environment of reachy_mini_collisions_study, whose logs and 
     STUDY=../reachy_mini_collisions_study
     PYTHONPATH=$STUDY $STUDY/.venv/bin/python tools/export_motion.py
 
-Lengths are in mm, in the world frame (z up). The gap is the distance from the rod's axis to the rim band of
-Pollen's shell mesh, minus the rod's 2.5 mm radius.
+Lengths are in mm, in the frame that turns with the body (z up). Rod gap: distance from the rod's axis to the rim
+band of Pollen's shell mesh, minus the rod's 2.5 mm radius. Head gap: SafeShell's clearance on the pollen-fine meshes.
+Runs were chosen among those the operator labelled: every original with a hit has a protected run without one.
 """
 
 import json
@@ -15,17 +16,22 @@ from pathlib import Path
 import numpy as np
 import reachy_collision
 from reachy_collision.frames import world_to_body
-from reachy_collision.geometry import T_BD0
+from reachy_collision.geometry import HEAD_Z_OFFSET, T_BD0
 from reachy_collision.kinematics import Kinematics
 from reachy_collision.rod_lip import RodLip
-from reachy_collision.rods import R_SHAFT, StewartRods, seg_seg
+from reachy_collision.rods import R_SHAFT, StewartRods
+from reachy_mini_safeshell import Envelope
 
 STUDY = Path(reachy_collision.__file__).resolve().parents[1]
 OUT = Path(__file__).resolve().parents[1] / "site/data"
 RATE = 50.0
-SCENES = {"sway": {"move": "side_to_side_sway",
-                   "original": "20261218-180641_side_to_side_sway_off",
-                   "safeshell": "20261218-180654_side_to_side_sway_v2"}}
+SCENES = {  # part: what the gap measures; the protected run is None when SafeShell leaves the move unchanged
+    "sway": ("rods", "20261218-180641_side_to_side_sway_off", "20261218-180654_side_to_side_sway_v2"),
+    "headbang": ("head", "20261217-223707_headbanger_combo_off", "20261217-223720_headbanger_combo_v2"),
+    "downcast": ("rods", "20261217-202812_downcast1_off", None),
+    "lonely": ("head", "20261217-223451_lonely1_off", "20261217-223506_lonely1_v2"),
+    "fear": ("head", "20261217-223538_fear1_off", "20261217-223546_fear1_v2"),
+}
 
 
 def mat(x):
@@ -37,7 +43,7 @@ def recording(run):
     ticks = [r for r in rows if r["event"] == "tick"]
     t0 = ticks[0]["scheduled"] - ticks[0]["trajectory_s"]
     end = ticks[-1]["trajectory_s"]
-    t, T, ant = [], [], []
+    t, T, ant, yaw = [], [], [], []
     for r in rows:
         if r["event"] == "state" and 0 <= r["received"] - t0 <= end:
             m = r["measured"]
@@ -46,7 +52,8 @@ def recording(run):
             t.append(r["received"] - t0)
             T.append(world_to_body(mat(m["head_pose"]), m["body_yaw"]))
             ant.append(m["antennas_position"])
-    return np.array(t), np.array(T), np.array(ant), end
+            yaw.append(m["body_yaw"])
+    return np.array(t), np.array(T), np.column_stack([ant, yaw]), end
 
 
 def resample(t, T, ant, ts):
@@ -57,7 +64,7 @@ def resample(t, T, ant, ts):
     out[:, :3, :3] = Slerp(t, Rotation.from_matrix(T[:, :3, :3]))(ts).as_matrix()
     for k in range(3):
         out[:, k, 3] = np.interp(ts, t, T[:, k, 3])
-    return out, np.stack([np.interp(ts, t, ant[:, k]) for k in range(2)], 1)
+    return out, np.stack([np.interp(ts, t, ant[:, k]) for k in range(ant.shape[1])], 1)
 
 
 def world(p):
@@ -74,10 +81,11 @@ def closest_on_rim(lip, a, b, i_az):
     return P[k]
 
 
-def export(run, ts):
+def export(run, ts, part):
     t, T, ant, _ = recording(run)
     T, ant = resample(t, T, ant, ts)
     kin, lip, rods = Kinematics(automatic_body_yaw=False), RodLip(), StewartRods()
+    env = Envelope("pollen-fine")
     frames = []
     for X, a in zip(T, ant):
         q = kin.ik(X, 0.0)[1:]
@@ -85,24 +93,27 @@ def export(run, ts):
         c, az, *_ = lip.per_rod(X, q)
         gap = np.asarray(c) - R_SHAFT * 1e3
         i = int(np.argmin(gap))
-        hit = closest_on_rim(lip, low[i], top[i], az[i])
+        at = world(closest_on_rim(lip, low[i], top[i], az[i])[None])[0]
+        d = float(gap[i])
+        if part == "head":
+            c = env.clearance_body(X)
+            d, i, at = c.signed_mm, -1, c.witness_shell * 1e3 + [0, 0, HEAD_Z_OFFSET * 1e3]
         H = X.copy()
         H[:3, 3] *= 1e3
         frames.append(dict(head=H[:3].round(4).ravel().tolist(), low=world(low).round(2).ravel().tolist(),
                            top=world(top).round(2).ravel().tolist(), motors=np.round(q, 4).tolist(),
-                           ant=a.round(3).tolist(), gap=gap.round(2).tolist(), at=world(hit[None])[0].round(1).tolist()))
-    g = np.array([f["gap"] for f in frames])
-    print(f"{run}: {len(frames)} frames, smallest gap {g.min():.2f} mm on rod {np.unravel_index(g.argmin(), g.shape)[1] + 1}; "
-          f"per rod {g.min(0).round(2).tolist()}")
+                           ant=a[:2].round(3).tolist(), yaw=round(float(a[2]), 4), gap=round(d, 2), rod=i,
+                           at=at.round(1).tolist()))
+    print(f"{run}: {len(frames)} frames, smallest {part} gap {min(f['gap'] for f in frames):.2f} mm")
     return frames
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, s in SCENES.items():
-        end = min(recording(s[k])[3] for k in ("original", "safeshell"))
-        ts = np.arange(0, end, 1 / RATE)
-        data = dict(move=s["move"], rate=RATE, runs={k: export(s[k], ts) for k in ("original", "safeshell")})
+    for name, (part, *runs) in SCENES.items():
+        runs = {k: r for k, r in zip(("original", "safeshell"), runs) if r}
+        ts = np.arange(0, min(recording(r)[3] for r in runs.values()), 1 / RATE)
+        data = dict(part=part, rate=RATE, runs={k: export(r, ts, part) for k, r in runs.items()})
         (OUT / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")))
 
 
