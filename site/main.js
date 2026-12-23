@@ -29,7 +29,7 @@ const SCREENS = [
     text: "In Fear, the command looks safe, but the head lags, then overshoots. SafeShell simulates the motors and sees the hit coming.",
     curves: [["Command", BLUE, explain.fear.original.commandGap], ["Prediction", AMBER, explain.fear.original.predictedGap], ["Real robot", WHITE, explain.fear.original.robotGap]] },
   { ch: "Principles", kind: "rods", real: true, view: FRONT, part: "rods", hit: 2, title: "4. Keep the whole mechanism clear",
-    text: "In the Sway, the head keeps more than 1.5 cm of room. Watching the head alone would miss the hit." },
+    text: "In the original Sway, the rods hit the rim while the head stays 1.6 cm from the shell. So SafeShell watches both." },
   { ch: "Principles", kind: "hold", view: FAR, title: "5. In doubt, hold",
     text: "If no correction is safe, SafeShell holds the last pose it accepted instead of sending the unsafe one.",
     diagram: [["Safe?", "send it"], ["Fixable?", "adjust it"], ["Neither?", "hold", true]] },
