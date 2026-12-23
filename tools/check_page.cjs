@@ -23,6 +23,20 @@ const { chromium } = require("playwright-core");
       if (wide.length) errors.push(`${name} ${tag}: outside the card: ${wide}`);
       if (over[0] > 2 || over[1] > 2) errors.push(`${name} ${tag}: card overflows by ${over}`);
     };
+    // First page: no card, a flash on the original, none with SafeShell, everything on screen; then Start.
+    for (const [tag, half] of [["original", 0], ["safeshell", 1]]) {
+      const hits = await p.evaluate((half) => {
+        demo.S.t = half ? 4.7 : 0.5; demo.S.flash = 0; let n = 0, last = 0;
+        for (let i = 0; i < 180; i++) { demo.step(0.02, false); if (demo.S.flash > last) n++; last = demo.S.flash; }
+        if (!half) while (demo.S.flash < 0.7 && n < 999) { if (demo.S.t > 4) demo.S.t = 0.5; demo.step(0.02, false); n += 0.001; }
+        if (half) demo.S.t = 5.5; demo.step(0); return Math.floor(n);
+      }, half);
+      await p.screenshot({ path: `${out}/${name}-intro-${tag}.png` });
+      if (half ? hits : !hits) errors.push(`${name} intro ${tag}: ${hits} hits`);
+    }
+    const box = await p.evaluate(() => { const r = document.querySelector("#intro").getBoundingClientRect(); return [r.top, document.querySelector("main").offsetWidth, document.documentElement.scrollWidth - innerWidth]; });
+    if (box[0] < 0 || box[1] || box[2] > 0) errors.push(`${name} intro: layout ${box}`);
+    await p.click("#start"); await p.click("#home"); await p.click("#start");
     const n = await p.evaluate(() => demo.SCREENS.map((s) => (s.tabs ? s.tabs.map((t) => t.label) : [""])));
     for (let i = 0; i < n.length; i++) {
       for (let t = 0; t < n[i].length; t++) {

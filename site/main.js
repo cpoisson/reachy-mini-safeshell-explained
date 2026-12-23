@@ -1,5 +1,5 @@
 import { AMBER, BLUE, MAT, RED, TEAL, THREE, WHITE, body, camera, cmdHead, controls, cushion, explain, fear, ghost, headbang, lonely,
-  joinClosest, model, renderer, rig, scene, setCushion, setHead, sim, spark, sway } from "./robot.js";
+  joinClosest, model, renderer, rig, ring, scene, setCushion, setHead, sim, spark, sway } from "./robot.js";
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const css = (c) => "#" + c.toString(16).padStart(6, "0");
@@ -55,7 +55,7 @@ const SCREENS = [
 ];
 const CHAPTERS = [...new Set(SCREENS.map((s) => s.ch))];
 
-const S = { i: 0, tab: 0, on: false, inside: false, level: 1, t: 0, room: 0, scrub: false, fly: 1, flash: 0, shell: 1, turn: 1, armed: true, sound: null };
+const S = { intro: false, i: 0, tab: 0, on: false, inside: false, level: 1, t: 0, room: 0, scrub: false, fly: 1, flash: 0, shell: 1, turn: 1, armed: true, sound: null };
 const cur = () => { const s = SCREENS[S.i]; return s.tabs ? { ...s, ...s.tabs[S.tab] } : s; };
 
 // Frames to play, the original as a ghost, whether this run may knock, and the curves under it.
@@ -119,7 +119,15 @@ function draw() {
   $("#count").textContent = `${S.i + 1} / ${SCREENS.length}`;
   resize();
 }
+function page(intro) { S.intro = intro; document.body.classList.toggle("intro", intro); ring.visible = false; }
+function home() {
+  page(true); Object.assign(S, { t: 0, armed: true, flash: 0, shell: 1 });
+  for (const o of [ghost.group, cushion, cmdHead, model.group, spark]) o.visible = false;
+  MAT.shell.opacity = 1; MAT.shell.depthWrite = true;
+  resize(); history.replaceState(null, "", location.pathname);
+}
 function show(i, tab = 0) {
+  page(false);
   Object.assign(S, { i, tab, t: 0, on: false, inside: SCREENS[i].filter ? false : true, armed: true, fly: 1 });
   $("#tabs").hidden = !SCREENS[i].tabs;
   $("#tabs").replaceChildren(...(SCREENS[i].tabs ?? []).map((t, k) => { const b = document.createElement("button"); b.textContent = t.label; b.onclick = () => { wake(); show(i, k); }; return b; }));
@@ -128,7 +136,8 @@ function show(i, tab = 0) {
 }
 const wake = () => (S.sound ??= new (window.AudioContext || window.webkitAudioContext)());
 $("#chapters").replaceChildren(...CHAPTERS.map((ch) => { const b = document.createElement("button"); b.textContent = ch; b.onclick = () => show(SCREENS.findIndex((s) => s.ch === ch)); return b; }));
-$("#back").onclick = () => show(S.i - 1);
+$("#back").onclick = () => show(S.i - 1); $("#home").onclick = home;
+$("#start").onclick = () => { wake(); show(0); }; $("#start").disabled = false;
 $("#next").onclick = () => { wake(); S.i < SCREENS.length - 1 ? show(S.i + 1) : window.open("https://github.com/cpoisson/reachy-mini-safeshell", "_blank", "noopener"); };
 $$("[data-on]").forEach((b) => (b.onclick = () => { wake(); S.on = !!+b.dataset.on; draw(); }));
 $$("[data-inside]").forEach((b) => (b.onclick = () => { wake(); S.inside = !!+b.dataset.inside; S.fly = 1; draw(); }));
@@ -181,15 +190,16 @@ function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   // The robot is centred in what the card leaves free: beside it on a wide screen, above it otherwise.
-  const m = $("main"), wide = innerWidth >= 900;
+  const m = $(S.intro ? "#intro" : "main"), wide = !S.intro && innerWidth >= 900;
   S.card = wide ? 0 : m.offsetHeight / innerHeight;
-  camera.setViewOffset(innerWidth, innerHeight, wide ? (innerWidth - m.offsetLeft) / 2 : 0, wide ? -20 : innerHeight * Math.max(0, S.card / 2 - 0.03), innerWidth, innerHeight);
+  camera.setViewOffset(innerWidth, innerHeight, wide ? (innerWidth - m.offsetLeft) / 2 : 0, wide ? -20 : innerHeight * Math.max(0, S.card / 2 - (S.intro ? 0.01 : 0.03)), innerWidth, innerHeight);
   S.fly = 1;
 }
 addEventListener("resize", resize);
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, pos = new THREE.Vector3(), tgt = new THREE.Vector3();
 function step(dt, render = true) {
+  if (S.intro) return intro(dt, render);
   const c = cur(), see = !!c.part && S.inside, k = calm ? 1 : 1 - Math.exp(-dt * 3.2);
   let f = frameAt(P.main, S.t);
   if (c.kind === "room") {
@@ -215,20 +225,43 @@ function step(dt, render = true) {
   spark.scale.setScalar(2.2 + 9 * S.flash); spark.material.opacity = 0.9 - 0.5 * S.flash; spark.material.color.setHex(colour);
   $("#mm").textContent = `${Math.max(f.gap, 0).toFixed(1)} mm`; $("#mm").style.color = css(c.kind === "room" ? AMBER : colour);
   S.shell += ((seen && c.part === "head" ? 0.04 : see ? 0.18 : 1) - S.shell) * k; MAT.shell.opacity = S.shell; MAT.shell.depthWrite = S.shell > 0.9;
+  fly(see, see ? c.view : FAR, k);
+  if (P.curves) drawChart();
+  if (render) renderer.render(scene, camera);
+}
+function fly(see, view, k) {
   if (S.fly) {
     // Back off so that the robot, about 1.6 card-free screens tall when close, stays in the free area.
-    const free = 1 - S.card, tall = innerHeight > innerWidth, zoom = see ? Math.max(tall ? 1.75 : 1.25, 0.72 / free) : Math.max(tall ? 1.6 : 1.05, 0.72 / free);
-    tgt.set(0, 0, see ? 150 : 172); pos.fromArray(see ? c.view : FAR).sub(tgt).multiplyScalar(zoom).add(tgt);
+    const free = 1 - S.card, tall = innerHeight > innerWidth, zoom = see ? Math.max(tall ? 1.75 : 1.25, 0.72 / free) : Math.max(tall ? 1.6 : 1.05, (S.intro ? 0.8 : 0.72) / free);
+    tgt.set(0, 0, see ? 150 : 172); pos.fromArray(view).sub(tgt).multiplyScalar(zoom).add(tgt);
     camera.position.lerp(pos, k); controls.target.lerp(tgt, k);
     if (camera.position.distanceTo(pos) < 0.5) S.fly = 0;
   }
   controls.update();
-  if (P.curves) drawChart();
+}
+// The first page: the recorded Headbang, its first half as the original, its second half with SafeShell.
+const INTRO = headbang.runs, HALF = INTRO.original.length / RATE / 2, BLEND = 0.4, WORST = INTRO.original.reduce((m, f, i, F) => (f.gap < F[m].gap ? i : m), 0) / RATE;
+function intro(dt, render) {
+  S.t = calm ? WORST : (S.t + dt) % (2 * HALF - 0.04);
+  const safe = calm ? 0 : S.t < BLEND ? 1 - S.t / BLEND : Math.min(Math.max((S.t - HALF) / BLEND, 0), 1);
+  const a = frameAt(INTRO.original, S.t), b = frameAt(INTRO.safeshell, S.t), f = { ...a };
+  for (const n of ["head", "low", "top", "motors", "ant"]) f[n] = lerp(a[n], b[n], safe);
+  body.rotation.z = a.yaw; rig.pose(f);
+  const hit = safe === 0 && a.gap < 2;
+  if (hit && S.armed) { S.armed = false; S.flash = 1; S.at = a.at; }
+  if (a.gap > 3.5) S.armed = true;
+  S.flash = calm ? 0.6 : Math.max(0, S.flash - dt * 2.2);
+  spark.visible = S.flash > 0 && safe < 1; if (spark.visible) spark.position.fromArray(calm ? a.at : S.at);
+  spark.scale.setScalar(6 + 30 * (1 - S.flash)); spark.material.opacity = 0.85 * S.flash; spark.material.color.setHex(RED);
+  const up = (S.t - HALF + 0.3) / 0.9; // ring: from foot to head, over the change
+  ring.visible = !calm && up > 0 && up < 1; ring.position.z = 330 * up; ring.material.opacity = Math.sin(Math.PI * Math.min(Math.max(up, 0), 1));
+  $("#run").classList.toggle("safe", !calm && S.t >= HALF);
+  fly(false, [470, -600, 270], calm ? 1 : 1 - Math.exp(-dt * 3.2));
   if (render) renderer.render(scene, camera);
 }
 const start = CHAPTERS[+location.hash.slice(1) - 1];
-show(start ? SCREENS.findIndex((s) => s.ch === start) : 0);
+start ? show(SCREENS.findIndex((s) => s.ch === start)) : home();
 camera.position.set(...FAR).multiplyScalar(1.4); controls.target.set(0, 0, 172);
-window.demo = { S, SCREENS, show, step, playing };
+window.demo = { S, SCREENS, home, show, step, playing };
 let last = performance.now();
-renderer.setAnimationLoop((now) => { const dt = Math.min((now - last) / 1000, 0.05); last = now; step(dt); });
+renderer.setAnimationLoop((now) => { const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05); last = now; step(dt); });

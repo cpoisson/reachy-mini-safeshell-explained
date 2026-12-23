@@ -9,10 +9,17 @@
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
-<body>
+<body class="intro">
 <canvas id="stage" aria-label="3D view of Reachy Mini"></canvas>
+<section id="intro">
+  <p id="run" aria-hidden="true"><span>Original</span><span>With SafeShell</span></p>
+  <h2>SafeShell in a nutshell</h2>
+  <p id="pitch">Reachy Mini can hit its own shell when it dances. SafeShell prevents most of these hits.</p>
+  <button id="start" class="go" disabled>Start →</button>
+  <p class="fine">Headbang, recorded on a real robot</p>
+</section>
 <header>
-  <h1>SafeShell in a nutshell</h1>
+  <h1><button id="home">SafeShell in a nutshell</button></h1>
   <nav id="chapters" aria-label="Chapters"></nav>
 </header>
 <div id="gap" hidden><output id="mm"></output><span id="part"></span></div>
