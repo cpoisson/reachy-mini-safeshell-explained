@@ -7,7 +7,7 @@ reachy-mini-safeshell, scipy and coal:
 
 Lengths are in mm, in the frame that turns with the body (z up). Rod gap: distance from the rod's axis to the rim
 band of Pollen's shell mesh, minus the rod's 2.5 mm radius. Head gap: SafeShell's clearance on the pollen-fine meshes.
-Runs were chosen among those the operator labelled: every original with a hit has a protected run without one.
+Runs were chosen among those the operator labelled: every original with a hit has a filtered run without one.
 """
 
 import json
@@ -25,7 +25,7 @@ from reachy_mini_safeshell import Envelope
 STUDY = Path(reachy_collision.__file__).resolve().parents[1]
 OUT = Path(__file__).resolve().parents[1] / "site/data"
 RATE = 50.0
-SCENES = {  # part: what the gap measures; the protected run is None when SafeShell leaves the move unchanged
+SCENES = {  # part: what the gap measures; the filtered run is None when SafeShell leaves the move unchanged
     "sway": ("rods", "20261218-180641_side_to_side_sway_off", "20261218-180654_side_to_side_sway_v2"),
     "headbang": ("head", "20261217-223707_headbanger_combo_off", "20261217-223720_headbanger_combo_v2"),
     "lonely": ("head", "20261217-223451_lonely1_off", "20261217-223506_lonely1_v2"),

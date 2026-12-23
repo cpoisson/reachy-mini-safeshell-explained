@@ -22,7 +22,7 @@ Four Reachy Mini moves that hit the robot's own shell, with and without
 principles, the collision model, ahead of time or live, and where to filter. No robot needed.
 
 The four moves are recordings of one real Reachy Mini; the hits are the ones its owner reported, and the distances come
-from its measured poses and Pollen's meshes. Their protected runs used development versions of SafeShell: the current
+from its measured poses and Pollen's meshes. Their filtered runs used development versions of SafeShell: the current
 version sends the same Sway, and slightly different paths for the others (up to 7.5 mm on Headbang). Screens marked
 "simulated" show the current filter's output, moved by its own model of the robot.
 
