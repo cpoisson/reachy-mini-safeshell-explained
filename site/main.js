@@ -42,7 +42,7 @@ const SCREENS = [
     { label: "Adjust", mode: "adjust", title: "Adjust: before you play", text: "The whole move is known, so SafeShell reads ahead. Best for dances, emotions and moves you publish.",
       code: 'move = safeshell.adjust("headbanger_combo")\nsafeshell.play(move, mini)' },
     { label: "Guard", mode: "guard", title: "Guard: live", text: "The future is unknown, so SafeShell guesses it at every tick, and gives up a little more motion. Best for tracking and teleoperation.",
-      code: "safe = safeshell.guard(mini, rate_hz=60)\nsafe.set_target(head, antennas, body_yaw)" }] },
+      code: "safe = safeshell.guard(mini)\nsafe.set_target(head, antennas, body_yaw)" }] },
   { ch: "Where to filter?", kind: "where", view: FAR, tabs: [
     { label: "App", title: "In the app: available today", chain: [["App"], ["SafeShell", "", true], ["Daemon", "adds tracking"], ["Motors"]],
       pros: ["Works now, with no daemon change", "Can read a whole move ahead"], cons: ["Covers one app only", "Misses what the daemon adds"] },
