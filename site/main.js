@@ -7,51 +7,51 @@ const RATE = 50, WATCH = 4; // frames per second; mm under which a gap turns amb
 
 const SIDE = [70, 355, 205], BACK = [-110, -350, 215], FRONT = [360, 50, 185], FAR = [720, -330, 340];
 const bal = sim.balance, HB = bal.headbang.levels, guard = sim.modes.guard;
-const LEVELS = [["No filter", "All the energy, and it hits."], ["SafeShell", "The hit is gone, and most of the dance stays."],
-  ["+5 mm of margin", "More room, a little less dance."], ["+10 mm of margin", "More room, less dance."], ["+20 mm of margin", "Plenty of room. Hardly a dance."]];
+const LEVELS = [["No filter", "The robot keeps all the motion, but the head or the rods hit the shell."], ["SafeShell", "The robot does not hit the shell. It keeps most of the motion."],
+  ["+5 mm of margin", "The gap is larger. The robot moves a little less."], ["+10 mm of margin", "The gap is larger. The robot moves less."], ["+20 mm of margin", "The gap is very large. The robot almost does not dance."]];
 const move = (label, d, hit, view, title, text, cleared) => ({ label, kind: "move", real: true, frames: d.runs, part: d.part, hit, view, title, text, cleared });
 
 // One idea per screen. A tab overrides its screen's fields. hit: gap [mm] under which an unfiltered run knocks.
 const SCREENS = [
   { ch: "The moves", filter: true, tabs: [
-    move("Sway", sway, 2, FRONT, "The rods hit the rim", "The head is far from the shell. The rods that carry it are not.", "The rods clear the rim"),
-    move("Headbang", headbang, 2, BACK, "The back of the head hits", "Each bang throws the head into the rim.", "It bangs without the bonk"),
-    move("Lonely", lonely, 0.5, [360, 40, 190], "The right cheek hits", "The head turns left, and the bottom of its cheek touches the rim.", "The cheek clears the rim"),
-    move("Fear", fear, 2.3, SIDE, "The head goes too far", "The command stays clear of the shell. The head overshoots it.", "The head stops in time"),
+    move("Sway", sway, 2, FRONT, "The rods hit the rim", "The head is far from the shell. The rods that hold the head are too near.", "The rods do not hit the rim"),
+    move("Headbang", headbang, 2, BACK, "The back of the head hits", "The head moves back quickly and hits the rim.", "The head does not hit the rim"),
+    move("Lonely", lonely, 0.5, [360, 40, 190], "The right cheek hits", "The head turns left. The bottom of the right cheek hits the rim.", "The cheek does not hit the rim"),
+    move("Fear", fear, 2.3, SIDE, "The head goes too far", "The commanded position is safe. The head moves past this position.", "The head stops before the shell"),
   ] },
-  { ch: "Safe or expressive?", title: "Safe is easy if you stop dancing", kind: "balance", hit: 0, tabs: [
+  { ch: "Safe or expressive?", title: "A robot that does not dance is safe", kind: "balance", hit: 0, tabs: [
     { label: "Headbang", id: "headbang", part: "head", view: BACK }, { label: "Sway", id: "sway", part: "rods", view: FRONT }] },
-  { ch: "Principles", kind: "room", view: BACK, part: "head", title: "1. A gentle touch is fine, a bonk is not",
-    text: "Speed makes the bonk. So the faster the head comes in, the earlier it must stop." },
+  { ch: "Principles", kind: "room", view: BACK, part: "head", title: "1. A slow touch is permitted, a hit is not",
+    text: "In the last 6 mm, a head that moves at 20 mm/s or less can touch the shell. A faster head must keep a gap, and more speed needs a larger gap." },
   { ch: "Principles", kind: "nod", view: FRONT, part: "head", title: "2. Change as little as possible",
-    text: `Nod is already safe, so it comes out untouched, like ${sim.library.unchanged} of Pollen's ${sim.library.moves} moves. When SafeShell must correct, it gives up height and tilt before sway and turn.` },
-  { ch: "Principles", kind: "predict", real: true, view: SIDE, part: "head", hit: 2.3, title: "3. Judge the robot, not the command",
-    text: "In Fear, the command looks safe, but the head lags, then overshoots. SafeShell simulates the motors and sees the hit coming.",
+    text: `SafeShell does not change Nod, which is one of ${sim.library.unchanged} safe moves in the ${sim.library.moves} from Pollen. In other moves, it decreases height and tilt before sway and turn.` },
+  { ch: "Principles", kind: "predict", real: true, view: SIDE, part: "head", hit: 2.3, title: "3. Examine the robot, not only the command",
+    text: "In Fear, the command is safe, but the head moves late and then goes too far. SafeShell simulates the motors to find the hit before it occurs.",
     curves: [["Command", BLUE, explain.fear.original.commandGap], ["Prediction", AMBER, explain.fear.original.predictedGap], ["Real robot", WHITE, explain.fear.original.robotGap]] },
-  { ch: "Principles", kind: "rods", real: true, view: FRONT, part: "rods", hit: 2, title: "4. Protect the whole mechanism",
-    text: "In the Sway, the head keeps more than 1.5 cm of room. Watching the head alone would miss the hit." },
-  { ch: "Principles", kind: "hold", view: FAR, title: "5. In doubt, hold",
-    text: "If no correction is safe, SafeShell holds the last pose it accepted instead of sending the unsafe one.",
-    diagram: [["Safe?", "send it"], ["Fixable?", "adjust it"], ["Neither?", "hold", true]] },
+  { ch: "Principles", kind: "rods", real: true, view: FRONT, part: "rods", hit: 2, title: "4. Examine the head and the rods",
+    text: "In the original Sway, the rods hit the rim, but the head stays 1.6 cm from the shell. Thus, SafeShell measures the two gaps." },
+  { ch: "Principles", kind: "hold", view: FAR, title: "5. If no pose is safe, do not move",
+    text: "If SafeShell cannot find a safe pose, it does not send the new pose. The robot stays in the last accepted pose.",
+    diagram: [["Safe?", "send"], ["Not safe?", "adjust"], ["No safe pose?", "stay", true]] },
   { ch: "Collision model", kind: "model", real: true, tabs: [
-    { label: "Head", part: "head", view: BACK, title: "What SafeShell sees: the head", text: "One convex shape for the head, seven for the shell. SafeShell measures the gap between their two closest points." },
-    { label: "Rods", part: "rods", view: FRONT, title: "What SafeShell sees: the rods", text: "Six rods pass through the opening. SafeShell measures the gap between each rod and the rim." }] },
-  { ch: "Ahead or live?", kind: "mode", view: BACK, part: "head", hit: 0, tabs: [
-    { label: "Check", mode: "check", title: "Check: while you create", text: "It finds the risky moments of a move, and changes nothing.",
+    { label: "Head", part: "head", view: BACK, title: "The model of the head", text: "The model has one convex shape for the head and seven for the shell. SafeShell measures the smallest gap between them." },
+    { label: "Rods", part: "rods", view: FRONT, title: "The model of the rods", text: "Six rods go through the opening of the shell. SafeShell measures the gap between each rod and the rim." }] },
+  { ch: "Before or live?", kind: "mode", view: BACK, part: "head", hit: 0, tabs: [
+    { label: "Check", mode: "check", title: "Check: when you make a move", text: "Check finds where the head is too near the shell. It does not change the move.",
       code: 'safeshell.check("headbanger_combo").report' },
-    { label: "Protect", mode: "protect", title: "Protect: before you play", text: "The whole move is known, so SafeShell reads ahead. Best for dances, emotions and moves you publish.",
-      code: 'move = safeshell.protect("headbanger_combo")\nsafeshell.play(move, mini)' },
-    { label: "Guard", mode: "guard", title: "Guard: live", text: "The future is unknown, so SafeShell guesses it at every tick, and gives up a little more motion. Best for tracking and teleoperation.",
-      code: "safe = safeshell.guard(mini, rate_hz=60)\nsafe.set_target(head, antennas, body_yaw)" }] },
+    { label: "Adjust", mode: "adjust", title: "Adjust: before you play", text: "SafeShell knows the full move before the robot starts. Use Adjust for dances, emotions and moves that you publish.",
+      code: 'move = safeshell.adjust("headbanger_combo")\nsafeshell.play(move, mini)' },
+    { label: "Guard", mode: "guard", title: "Guard: when the robot moves", text: "SafeShell does not know the next commands, so it makes a prediction and decreases the motion more. Use Guard for tracking and teleoperation.",
+      code: "safe = safeshell.guard(mini)\nsafe.set_target(head, antennas, body_yaw)" }] },
   { ch: "Where to filter?", kind: "where", view: FAR, tabs: [
-    { label: "App", title: "In the app: available today", chain: [["App"], ["SafeShell", "", true], ["Daemon", "adds tracking"], ["Motors"]],
-      pros: ["Works now, with no daemon change", "Can read a whole move ahead"], cons: ["Protects one app only", "Misses what the daemon adds"] },
-    { label: "Daemon", title: "In the daemon: prototype, on hold", chain: [["App"], ["Daemon", "adds tracking"], ["SafeShell", "", true], ["Motors"]],
-      pros: ["Protects the head poses of every app", "Sees the final pose, tracking included"], cons: ["Too slow today: up to 20.7 ms in a test, for a 20 ms loop", "More integration work required"] }] },
-  { ch: "Try it", kind: "next", view: FAR, title: "Try it, and what's next", code: "pip install reachy-mini-safeshell", more: `
-    <h3>Limits</h3><ul><li>Tuned on one robot. Slight touches can remain, to keep moves alive.</li><li>Check looks at the head, not the rods.</li><li>Resting on the shell works for four listed moves only. Other slow moves stop a few millimetres short.</li></ul>
-    <h3>Next steps</h3><ul><li>Let speed alone decide, so any move can touch gently.</li><li>Remove the last touches without losing expression.</li><li>Make the filter faster on the robot, then return to the daemon with Pollen.</li><li>Try it on more Reachy Minis.</li></ul>
-    <p class="fine">The moves and Fear's curves were recorded on one real Reachy Mini, protected by development versions of SafeShell. The other scenes are simulated with SafeShell ${sim.version}. Community project, not affiliated with or endorsed by Pollen Robotics. Robot model © Pollen Robotics, CC BY-NC-SA.</p>` },
+    { label: "App", title: "In the app: available now", chain: [["App"], ["SafeShell", "", true], ["Daemon", "adds tracking"], ["Motors"]],
+      pros: ["Operates now, with no change to the daemon", "Can use the full move before it starts"], cons: ["Filters only one app", "Does not filter the motion that the daemon adds"] },
+    { label: "Daemon", title: "In the daemon: a prototype, stopped for now", chain: [["App"], ["Daemon", "adds tracking"], ["SafeShell", "", true], ["Motors"]],
+      pros: ["Filters the head poses of all apps", "Filters the final pose, with tracking"], cons: ["Too slow now: a maximum of 20.7 ms in a test, for a 20 ms loop", "Needs more integration work"] }] },
+  { ch: "Try it", kind: "next", view: FAR, title: "Install SafeShell", code: "pip install reachy-mini-safeshell", more: `
+    <h3>Limits</h3><ul><li>We adjusted SafeShell on only one robot. Small touches can occur.</li><li>Check examines only the head, not the rods.</li><li>SafeShell limits speed. It does not limit the force of a slow move on the shell.</li><li>In live mode, a fast head must keep a gap. It can touch the shell only after it is 6 mm away, or after 2 s of slow commands.</li><li>In live mode, Headbang is not fully smooth.</li></ul>
+    <h3>Next steps</h3><ul><li>Remove the last small touches.</li><li>Make Headbang fully smooth in live mode.</li><li>Make the filter faster, then continue the daemon work with Pollen.</li><li>Do tests on more Reachy Mini robots.</li></ul>
+    <p class="fine">We recorded the moves and the curves of Fear on one real Reachy Mini, with development versions of SafeShell. SafeShell ${sim.version} made the simulated scenes. This is a community project. It is not affiliated with or endorsed by Pollen Robotics. Robot model © Pollen Robotics, CC BY-NC-SA.</p>` },
 ];
 const CHAPTERS = [...new Set(SCREENS.map((s) => s.ch))];
 
@@ -74,7 +74,7 @@ function playing() {
       if (c.mode === "check") return { main: HB[0].frames, raw: true, curves: [["Head to shell, as commanded", WHITE, sim.modes.original.command]] };
       const g = c.mode === "guard";
       return { main: g ? guard.frames : HB[1].frames, ghost: HB[0].frames, range: [-32, 32],
-        curves: [["Original tilt", RED, sim.modes.original.pitch, false], [g ? "Guard" : "Protect", TEAL, sim.modes[c.mode].pitch]] };
+        curves: [["Original tilt", RED, sim.modes.original.pitch, false], [g ? "Adjusted live" : "Adjusted before", TEAL, sim.modes[c.mode].pitch]] };
     }
     default: return { main: HB[1].frames };
   }
@@ -91,8 +91,8 @@ const kept = (x) => [["Amplitude", `${x.amplitude} %`, x.amplitude, TEAL], ["Spe
 function draw() {
   const c = cur(); P = playing();
   $("#title").textContent = c.kind === "move" && S.on ? c.cleared : c.title;
-  $("#source").textContent = c.kind === "room" ? "The rule we are aiming for: today the head also keeps a fixed minimum" : c.kind === "model" ? "Model computed on a recorded move" : c.real ? "Recorded on a real robot" : "Simulated with SafeShell"; $("#source").hidden = !c.part;
-  $("#text").textContent = c.kind === "balance" ? LEVELS[S.level][1] : c.kind === "move" && S.on ? "SafeShell reshapes the path. The timing stays the same." : c.text ?? "";
+  $("#source").textContent = c.kind === "room" ? "The SafeShell rule at the back of the head" : c.kind === "model" ? "Model on a recorded move" : c.real ? "Recorded on a real robot" : "Simulated with SafeShell"; $("#source").hidden = !c.part;
+  $("#text").textContent = c.kind === "balance" ? LEVELS[S.level][1] : c.kind === "move" && S.on ? "SafeShell changes the path of the head. It does not change the timing." : c.text ?? "";
   $("#text").hidden = !$("#text").textContent;
   $$("#tabs button").forEach((b, i) => b.setAttribute("aria-pressed", i === S.tab));
   $$("#chapters button").forEach((b) => (b.textContent === c.ch ? (b.setAttribute("aria-current", "true"), b.parentElement.scrollTo({ left: b.offsetLeft - 8 })) : b.removeAttribute("aria-current")));
@@ -101,7 +101,7 @@ function draw() {
   $$("[data-inside]").forEach((b) => b.setAttribute("aria-pressed", !!+b.dataset.inside === S.inside));
   $("#speed-row").hidden = c.kind !== "room"; $("#level-row").hidden = c.kind !== "balance";
   $("#level-out").textContent = LEVELS[S.level][0];
-  if (c.kind === "balance") { const L = bal[c.id].levels[S.level]; gauges([["Room", L.gap > 0 ? `${L.gap.toFixed(1)} mm` : "hits", 5 * L.gap, L.gap > 0 ? TEAL : RED], ...kept(L)]); }
+  if (c.kind === "balance") { const L = bal[c.id].levels[S.level]; gauges([["Gap", L.gap > 0 ? `${L.gap.toFixed(1)} mm` : "hits", 5 * L.gap, L.gap > 0 ? TEAL : RED], ...kept(L)]); }
   else gauges(c.kind === "nod" ? kept({ amplitude: 100, speed: 100 }) : c.kind === "mode" && c.mode !== "check" ? kept(sim.modes[c.mode]) : null);
   $("#legend").hidden = $("#chart").hidden = !P.curves;
   $("#legend").replaceChildren(...(P.curves ?? []).map(([n, col]) => { const li = document.createElement("li"); li.textContent = n; li.style.setProperty("--c", css(col)); return li; }));
@@ -112,7 +112,7 @@ function draw() {
   const list = (k, items) => `<ul class="${k}">${items.map((x) => `<li>${x}</li>`).join("")}</ul>`;
   $("#more").innerHTML = c.pros ? `<div class="sides">${list("pros", c.pros)}${list("cons", c.cons)}</div>` : c.more ?? "";
   $("#gap").hidden = !c.part || c.kind === "balance" || (c.kind === "move" && !S.inside);
-  $("#part").textContent = c.kind === "room" ? "room needed" : `${c.part === "head" ? "head" : "rod"} to shell`;
+  $("#part").textContent = c.kind === "room" ? "necessary gap" : `${c.part === "head" ? "head" : "rod"} to shell`;
   $("#back").hidden = S.i === 0;
   const next = SCREENS[S.i + 1];
   $("#next").textContent = !next ? "Get SafeShell ↗" : next.ch === SCREENS[S.i].ch ? "Next →" : `Next: ${next.ch} →`;

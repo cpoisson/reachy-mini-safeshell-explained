@@ -1,8 +1,8 @@
 """Export the simulated scenes, computed with the installed reachy-mini-safeshell: site/data/sim.json.
 
 balance: two dances filtered with wider and wider margins, drawn as the shipped tracking model predicts the robot.
-modes: Headbang through protect (whole move known) and through the live filter, one tick at a time.
-nod: a move SafeShell leaves unchanged. library: how many library moves protect returns unchanged.
+modes: Headbang through adjust (whole move known) and through the live filter, one tick at a time.
+nod: a move SafeShell leaves unchanged. library: how many library moves adjust returns unchanged.
 Same environment as export_motion.py.
 """
 
@@ -43,6 +43,10 @@ def filtered(tr, extra):
     m = json.loads(native.shipped_config())
     over = dict(rate_hz=RATE, head_margin_mm=m["head_margin_mm"] + extra, head_target_mm=m["head_target_mm"] + extra,
                 rod_margin_mm=[x + extra for x in m["rod_margin_mm"]])
+    if extra:
+        # Slow contact off: with a margin on commands wider than its 6 mm band, a move that never enters the band
+        # counts as slow (Sway at +20 mm), and is let down past the added margins.
+        over.update(slow_mm_s=0.0, slow_band_mm=1000.0)
     r = native.FilterV2(GEO.native(), RM, overrides=json.dumps(over)).run(np.ascontiguousarray(tr.head), [float(x) for x in tr.body_yaw], tr.name)
     return np.asarray(r["pose"]), np.asarray(r["body_yaw"], float)
 
@@ -72,7 +76,7 @@ def main():
         out["balance"][name] = dict(part=part, levels=levels)
 
     tr = safeshell.load("dance:headbanger_combo")
-    p = safeshell.protect(tr, cache=False)
+    p = safeshell.adjust(tr, cache=False)
     f, live, yaw = safeshell.SafePoseFilter(rate_hz=RATE), [], []
     for h, b in zip(tr.head, tr.body_yaw):
         pose, y = f.step(h, float(b), tr.name)[:2]
@@ -80,18 +84,18 @@ def main():
     live, yaw = np.array(live), np.array(yaw, float)
     v = safeshell.check(tr)
     out["modes"] = {}
-    for k, H, y in (("original", tr.head, tr.body_yaw), ("protect", p.head, p.body_yaw), ("guard", live, yaw)):
-        F, (amp, speed) = frames(tr, H, y, "head"), kept(H, tr.head, 4)  # original, protect: balance levels 0, 1
+    for k, H, y in (("original", tr.head, tr.body_yaw), ("adjust", p.head, p.body_yaw), ("guard", live, yaw)):
+        F, (amp, speed) = frames(tr, H, y, "head"), kept(H, tr.head, 4)  # original, adjust: balance levels 0, 1
         cmd = pose_frames(np.array([world_to_body(h, b) for h, b in zip(H, y)]), np.zeros((len(H), 3)), "head")
         out["modes"][k] = dict(frames=F if k == "guard" else None, command=[c["gap"] for c in cmd], pitch=axes(H)[:, 4].round(2).tolist(), amplitude=amp, speed=speed)
         print(k, "amplitude", amp, "speed", speed, "predicted gap", min(x["gap"] for x in F), "changed ticks", int(np.sum(np.abs(axes(H) - axes(tr.head)).max(1) > 0.05)))
     print(v.report[:300])
 
     nod = safeshell.load("dance:simple_nod")
-    q = safeshell.protect(nod, cache=False)
+    q = safeshell.adjust(nod, cache=False)
     out["nod"] = dict(frames=frames(nod, nod.head, nod.body_yaw, "head"), changed=q.meta["frames_modified"])
     names = library_names()
-    same = [n for n in names if safeshell.protect(safeshell.load(n), cache=False).meta["frames_modified"] == 0]
+    same = [n for n in names if safeshell.adjust(safeshell.load(n), cache=False).meta["frames_modified"] == 0]
     out["library"] = dict(moves=len(names), unchanged=len(same))
     print(out["library"], "nod changed", out["nod"]["changed"])
     (OUT / "sim.json").write_text(json.dumps(out, separators=(",", ":"), allow_nan=False))

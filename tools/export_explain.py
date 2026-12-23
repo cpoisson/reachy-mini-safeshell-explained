@@ -1,8 +1,9 @@
 """Export what two principles show, computed by SafeShell itself: site/data/explain.json.
 
 Same environment as export_motion.py. fear: the commands sent, and the gap they leave, the gap the shipped tracking
-model predicts from them and the gap measured on the robot. room: the gap the shipped rule asks for at the back of
-the rim, by approach speed. model: the convex shapes of the head and shell, the rim the rods are
+model predicts from them and the gap measured on the robot. room: the gap the shipped settings ask for at the back of
+the rim, by approach speed: none for a slow approach (slow contact, it may rest on the shell), else the larger of the
+margin on commands and the head rule on the predicted pose, with its margin. model: the convex shapes of the head and shell, the rim the rods are
 checked against, and the closest point on the head for each frame of the recorded Headbang. rim: the back of the opening.
 """
 
@@ -21,6 +22,7 @@ from reachy_mini_safeshell._core.geometry import get_profile
 from scipy.spatial import ConvexHull
 
 BACK = 180.0  # azimuth of the back of the rim [deg]
+SLOW = 20.0  # slow_mm_s [mm/s]: a default of the crate (safeshell::config::V2Config), not in the shipped file
 
 
 def sent(run, ts):
@@ -65,7 +67,9 @@ def main():
         fear[k] = dict(command=[pose(X) for X in C], commandGap=[gap(X) for X in C], predictedGap=[gap(X) for X in P],
                        robotGap=[gap(X) for X in M])
         print(k, {g: min(fear[k][g]) for g in ("commandGap", "predictedGap", "robotGap")})
-    v = list(range(0, 251, 10))
+    v, cfg = list(range(0, 251, 5)), json.loads(native.shipped_config())
+    room = [0.0 if x <= SLOW else round(max(cfg["head_target_mm"], f.head_need(BACK, float(x)) + cfg["head_margin_mm"]), 2)
+            for x in v]
     rim = world(np.array([lip.band[a, 0] for a in range(360)]))
     phi = np.degrees(np.arctan2(rim[:, 1], rim[:, 0])) % 360
     rim = rim[np.argsort(phi)][(np.sort(phi) > BACK - 40) & (np.sort(phi) < BACK + 40)]
@@ -77,7 +81,7 @@ def main():
                  rim=world(np.array([lip.band[a, 0] for a in range(0, 360, 3)])).round(1).tolist(),
                  onHead=[(env.clearance_body(X).witness_head * 1e3 + [0, 0, HEAD_Z_OFFSET * 1e3]).round(1).tolist() for X in H])
     (OUT / "explain.json").write_text(json.dumps(dict(
-        fear=fear, room=dict(speed=v, mm=[round(f.head_need(BACK, float(x)), 2) for x in v]), rim=rim.round(1).tolist(), model=model), separators=(",", ":")))
+        fear=fear, room=dict(speed=v, mm=room), rim=rim.round(1).tolist(), model=model), separators=(",", ":")))
 
 
 if __name__ == "__main__":

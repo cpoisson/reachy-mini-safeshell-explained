@@ -22,7 +22,7 @@
   <h2 id="title"></h2>
   <p id="text"></p>
   <label class="slider" id="speed-row">Head speed <input id="speed" type="range" min="0" max="250" step="5" value="60"><output id="speed-out"></output></label>
-  <div id="level-row"><input id="level" type="range" min="0" max="4" step="1" value="1" aria-label="Safety margin"><div class="ends"><span>Expressive</span><output id="level-out"></output><span>Cautious</span></div></div>
+  <div id="level-row"><input id="level" type="range" min="0" max="4" step="1" value="1" aria-label="Safety margin"><div class="ends"><span>Expressive</span><output id="level-out"></output><span>Large gap</span></div></div>
   <dl id="gauges"></dl>
   <ul id="legend"></ul>
   <canvas id="chart" aria-label="Curve over time; drag to scrub"></canvas>
@@ -31,7 +31,7 @@
   <div id="more"></div>
   <div class="row" id="switches">
     <div class="switch" id="filter" role="group"><button data-on="0">Original</button><button data-on="1">SafeShell</button></div>
-    <div class="switch" id="pace" role="group"><button data-inside="0">Full speed</button><button data-inside="1">Look inside</button></div>
+    <div class="switch" id="pace" role="group"><button data-inside="0">Full speed</button><button data-inside="1">Slow view</button></div>
   </div>
   <footer><button id="back">← Back</button><span id="count"></span><button id="next"></button></footer>
 </main>
