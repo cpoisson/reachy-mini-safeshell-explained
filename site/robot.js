@@ -10,7 +10,7 @@ const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r
 export const [robot, gltf, explain, sim, sway, headbang, lonely, fear] = await Promise.all([
   json("data/robot.json"), new GLTFLoader().loadAsync("data/robot.glb"),
   ...["explain", "sim", "sway", "headbang", "lonely", "fear"].map((n) => json(`data/${n}.json`))])
-  .catch((e) => { document.querySelector("#title").textContent = "The robot could not be loaded. Reload the page."; throw e; });
+  .catch((e) => { for (const s of ["#title", "#pitch"]) document.querySelector(s).textContent = "The robot could not be loaded. Reload the page."; throw e; });
 
 export const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector("#stage"), antialias: true, alpha: true });
 export const scene = new THREE.Scene();
@@ -84,6 +84,10 @@ class Rig {
 export const rig = new Rig(false), ghost = new Rig(true);
 export const spark = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: RED, transparent: true, depthTest: false }));
 spark.renderOrder = 9; body.add(spark);
+
+// The first page: a teal ring that goes up the robot when SafeShell starts.
+export const ring = new THREE.Mesh(new THREE.TorusGeometry(112, 1.6, 10, 90), new THREE.MeshBasicMaterial({ color: TEAL, transparent: true }));
+ring.visible = false; scene.add(ring);
 
 // The command, as a blue ghost of the head.
 export const cmdHead = still(new THREE.Group()); body.add(cmdHead);
