@@ -36,9 +36,6 @@ const SCREENS = [
     curves: [["Command", BLUE, explain.fear.original.commandGap], ["Prediction", AMBER, explain.fear.original.predictedGap], ["Real robot", WHITE, explain.fear.original.robotGap]] },
   { ch: "Principles", kind: "rods", real: true, view: FRONT, part: "rods", hit: 2, title: "4. Examine the head and the rods",
     text: "In the original Sway, the rods hit the rim, but the head stays 1.6 cm from the shell. Thus, SafeShell measures the two gaps." },
-  { ch: "Principles", kind: "hold", view: FAR, title: "5. If no pose is safe, do not move",
-    text: "If SafeShell cannot find a safe pose, it does not send the new pose. The robot stays in the last accepted pose.",
-    diagram: [["Safe?", "send"], ["Not safe?", "adjust"], ["No safe pose?", "stay", true]] },
   { ch: "Collision model", kind: "model", real: true, tabs: [
     { label: "Head", part: "head", view: BACK, title: "The model of the head", text: "The model has one convex shape for the head and seven for the shell. SafeShell measures the smallest gap between them." },
     { label: "Rods", part: "rods", view: FRONT, title: "The model of the rods", text: "Six rods go through the opening of the shell. SafeShell measures the gap between each rod and the rim." }] },
@@ -111,7 +108,7 @@ function draw() {
   else gauges(c.kind === "nod" ? kept({ amplitude: 100, speed: 100 }) : c.kind === "mode" && c.mode !== "check" ? kept(sim.modes[c.mode]) : null);
   $("#legend").hidden = $("#chart").hidden = !P.curves;
   $("#legend").replaceChildren(...(P.curves ?? []).map(([n, col]) => { const li = document.createElement("li"); li.textContent = n; li.style.setProperty("--c", css(col)); return li; }));
-  const d = c.chain ?? c.diagram;
+  const d = c.chain;
   $("#diagram").hidden = !d;
   if (d) $("#diagram").innerHTML = d.map(([a, b, on]) => `<div class="${on ? "on" : ""}">${a}${b ? `<small>${b}</small>` : ""}</div>`).join("<b>→</b>");
   $("#pre").hidden = !c.code; $("#code").textContent = c.code ?? "";
