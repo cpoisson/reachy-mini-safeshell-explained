@@ -4,7 +4,7 @@ const { chromium } = require("playwright-core");
 (async () => {
   const [url, out] = process.argv.slice(2), errors = [];
   const b = await chromium.launch({ channel: "chrome", args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
-  for (const [name, width, height] of [["desktop", 1280, 800], ["phone", 390, 844]]) {
+  for (const [name, width, height] of [["desktop", 1280, 800], ["phone", 390, 844], ["short", 390, 650], ["side", 844, 390]]) {
     const p = await b.newPage({ viewport: { width, height } });
     p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     p.on("pageerror", (e) => errors.push(String(e)));
@@ -19,9 +19,18 @@ const { chromium } = require("playwright-core");
       });
       await p.screenshot({ path: `${out}/${name}-${tag}.png` });
       const over = await p.evaluate(() => { const m = document.querySelector("main"); return [m.scrollHeight - m.clientHeight, m.scrollWidth - m.clientWidth]; });
+      // The contact point stays in view, and a phone leaves most of its screen to the robot.
+      const see = await p.evaluate(() => {
+        const m = document.querySelector("main").getBoundingClientRect(), v = demo.spark.position.clone().project(demo.camera), x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
+        const c = { ...demo.SCREENS[demo.S.i], ...demo.SCREENS[demo.S.i].tabs?.[demo.S.tab] }, top = document.querySelector("header").getBoundingClientRect().bottom;
+        return { hidden: !!c.part && demo.S.inside && (x < 0 || x > innerWidth || y < top || y > innerHeight || (x > m.left && y > m.top)), x: Math.round(x), y: Math.round(y), card: m.height / innerHeight };
+      });
+      if (see.hidden) errors.push(`${name} ${tag}: contact point hidden at ${see.x}, ${see.y}`);
+      if (name === "short" && !tag.includes("open") && see.card > 0.45) errors.push(`${name} ${tag}: card takes ${Math.round(100 * see.card)} %`);
       const wide = await p.evaluate(() => { const m = document.querySelector("main").getBoundingClientRect(); return [...document.querySelectorAll("main button")].filter((b) => b.offsetWidth && b.getBoundingClientRect().right > m.right - 10).map((b) => b.textContent); });
       if (wide.length) errors.push(`${name} ${tag}: outside the card: ${wide}`);
-      if (over[0] > 2 || over[1] > 2) errors.push(`${name} ${tag}: card overflows by ${over}`);
+      if ((over[0] > 2 && !(name === "side" && tag.includes("open"))) || over[1] > 2) // sideways, the open details scroll
+        errors.push(`${name} ${tag}: card overflows by ${over}`);
     };
     // First page: no card, a flash on the original, none with SafeShell, everything on screen; then Start.
     for (const [tag, half] of [["original", 0], ["safeshell", 1]]) {
@@ -49,6 +58,7 @@ const { chromium } = require("playwright-core");
         } else if (i === 1) {
           for (const l of [0, 1, 4]) { await p.fill("#level", String(l)); await shot(`${tag}-${l}`); }
         } else await shot(tag);
+        if (await p.isVisible("#details")) { await p.click("#details"); await shot(`${tag}-open`); await p.click("#details"); }
       }
       if (i < n.length - 1) await p.click("#next");
     }
