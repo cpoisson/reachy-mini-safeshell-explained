@@ -30,7 +30,7 @@ def axes(H):
 
 def predicted(H, yaw):
     B = np.ascontiguousarray([world_to_body(h, b) for h, b in zip(H, yaw)])
-    P = np.array(native.FilterV2(GEO.native(), RM).predict_move(B)["poses"], float)
+    P = np.array(native.PredictiveFilter(GEO.native(), RM).predict_move(B)["poses"], float)
     for k in range(1, len(P)):
         if not np.all(np.isfinite(P[k])):
             P[k] = P[k - 1]
@@ -47,7 +47,7 @@ def filtered(tr, extra):
         # Slow contact off: with a margin on commands wider than its 6 mm band, a move that never enters the band
         # counts as slow (Sway at +20 mm), and is let down past the added margins.
         over.update(slow_mm_s=0.0, slow_band_mm=1000.0)
-    r = native.FilterV2(GEO.native(), RM, overrides=json.dumps(over)).run(np.ascontiguousarray(tr.head), [float(x) for x in tr.body_yaw], tr.name)
+    r = native.PredictiveFilter(GEO.native(), RM, overrides=json.dumps(over)).run(np.ascontiguousarray(tr.head), [float(x) for x in tr.body_yaw], tr.name)
     return np.asarray(r["pose"]), np.asarray(r["body_yaw"], float)
 
 
