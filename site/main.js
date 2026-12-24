@@ -61,7 +61,7 @@ const SCREENS = [
 ];
 const CHAPTERS = [...new Set(SCREENS.map((s) => s.ch))];
 
-const S = { intro: false, i: 0, tab: 0, on: false, inside: false, level: 1, t: 0, room: 0, scrub: false, fly: 1, flash: 0, shell: 1, turn: 1, armed: true, sound: null };
+const S = { intro: false, details: false, i: 0, tab: 0, on: false, inside: false, level: 1, t: 0, room: 0, scrub: false, fly: 1, flash: 0, shell: 1, turn: 1, armed: true, sound: null };
 const cur = () => { const s = SCREENS[S.i]; return s.tabs ? { ...s, ...s.tabs[S.tab] } : s; };
 
 // Frames to play, the original as a ghost, whether this run may knock, and the curves under it.
@@ -89,7 +89,7 @@ let P = null;
 
 function gauges(rows) {
   $("#gauges").hidden = !rows;
-  if (rows) $("#gauges").innerHTML = rows.map(([n, v, pct, c]) => `<dt>${n}</dt><div class="bar" style="--c:${css(c)}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div><dd>${v}</dd>`).join("");
+  if (rows) $("#gauges").innerHTML = rows.map(([n, v, pct, c]) => `<dt>${n}</dt><div class="bar" style="--c:${css(c)}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div><dd style="--c:${css(c)}">${v}</dd>`).join("");
 }
 const kept = (x) => [["Amplitude", `${x.amplitude} %`, x.amplitude, TEAL], ["Speed", `${x.speed} %`, x.speed, TEAL]];
 
@@ -122,7 +122,10 @@ function draw() {
   $("#part").textContent = c.kind === "room" ? "necessary gap" : `${c.part === "head" ? "head" : "rod"} to shell`;
   $("#back").hidden = S.i === 0;
   const next = SCREENS[S.i + 1];
-  $("#next").textContent = !next ? "View on GitHub ↗" : next.ch === SCREENS[S.i].ch ? "Next →" : `Next: ${next.ch} →`;
+  $("#next").innerHTML = !next ? "<span>View on </span>GitHub ↗" : next.ch === SCREENS[S.i].ch ? "Next →" : `Next<span>: ${next.ch}</span> →`;
+  // On a phone the card is small, so that the robot stays in view: the rest opens with Details.
+  $("#details").hidden = !(P.curves || c.code || c.pros || c.more); $("#details").setAttribute("aria-expanded", S.details);
+  $("main").classList.toggle("closed", !S.details);
   $("#count").textContent = `${S.i + 1} / ${SCREENS.length}`;
   resize();
 }
@@ -134,7 +137,7 @@ function home() {
   resize(); history.replaceState(null, "", location.pathname);
 }
 function show(i, tab = 0) {
-  page(false);
+  page(false); if (i !== S.i) S.details = false;
   Object.assign(S, { i, tab, t: 0, on: false, inside: SCREENS[i].filter ? false : true, armed: true, fly: 1 });
   $("#tabs").hidden = !SCREENS[i].tabs;
   $("#tabs").replaceChildren(...(SCREENS[i].tabs ?? []).map((t, k) => { const b = document.createElement("button"); b.textContent = t.label; b.onclick = () => { wake(); show(i, k); }; return b; }));
@@ -148,6 +151,7 @@ $("#copy").onclick = async () => {
   try { await navigator.clipboard.writeText($("#code").textContent); $("#copy").textContent = "Copied"; }
   catch { getSelection().selectAllChildren($("#code")); }  // no clipboard access: leave the prompt selected
 };
+$("#details").onclick = () => { S.details = !S.details; draw(); $("main").scrollTop = 0; };
 $("#start").onclick = () => { wake(); show(0); }; $("#start").disabled = false;
 $("#next").onclick = () => { wake(); S.i < SCREENS.length - 1 ? show(S.i + 1) : window.open("https://github.com/cpoisson/reachy-mini-safeshell", "_blank", "noopener"); };
 $$("[data-on]").forEach((b) => (b.onclick = () => { wake(); S.on = !!+b.dataset.on; draw(); }));
@@ -197,13 +201,16 @@ function timeAtGap(mm) {
   return (i + (F[i].gap - mm) / (F[i].gap - F[i + 1].gap)) / RATE;
 }
 
+// The same conditions as in style.css: card beside the robot, compact card.
+const side = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:500px)"), small = matchMedia("(max-width:560px),(max-height:500px)");
 function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   // The robot is centred in what the card leaves free: beside it on a wide screen, above it otherwise.
-  const m = $(S.intro ? "#intro" : "main"), wide = !S.intro && innerWidth >= 900;
+  const m = $(S.intro ? "#intro" : "main"), wide = !S.intro && side.matches;
   S.card = wide ? 0 : m.offsetHeight / innerHeight;
-  camera.setViewOffset(innerWidth, innerHeight, wide ? (innerWidth - m.offsetLeft) / 2 : 0, wide ? -20 : innerHeight * Math.max(0, S.card / 2 - (S.intro ? 0.01 : 0.03)), innerWidth, innerHeight);
+  S.top = small.matches && !wide && !S.intro ? $("header").getBoundingClientRect().bottom / innerHeight : 0;
+  camera.setViewOffset(innerWidth, innerHeight, wide ? (innerWidth - m.offsetLeft) / 2 : 0, wide ? -20 : innerHeight * (S.top ? (S.card - S.top) / 2 : Math.max(0, S.card / 2 - (S.intro ? 0.01 : 0.03))), innerWidth, innerHeight);
   S.fly = 1;
 }
 addEventListener("resize", resize);
@@ -243,7 +250,7 @@ function step(dt, render = true) {
 function fly(see, view, k) {
   if (S.fly) {
     // Back off so that the robot, about 1.6 card-free screens tall when close, stays in the free area.
-    const free = 1 - S.card, tall = innerHeight > innerWidth, zoom = see ? Math.max(tall ? 1.75 : 1.25, 0.72 / free) : Math.max(tall ? 1.6 : 1.05, (S.intro ? 0.8 : 0.72) / free);
+    const free = 1 - S.card - S.top, tall = innerHeight > innerWidth, zoom = see ? Math.max(tall ? 1.75 : 1.25, 0.72 / free) : Math.max(tall ? 1.6 : 1.05, (S.intro ? 0.8 : 0.72) / free);
     tgt.set(0, 0, see ? 150 : 172); pos.fromArray(view).sub(tgt).multiplyScalar(zoom).add(tgt);
     camera.position.lerp(pos, k); controls.target.lerp(tgt, k);
     if (camera.position.distanceTo(pos) < 0.5) S.fly = 0;
@@ -273,6 +280,6 @@ function intro(dt, render) {
 const start = CHAPTERS[+location.hash.slice(1) - 1];
 start ? show(SCREENS.findIndex((s) => s.ch === start)) : home();
 camera.position.set(...FAR).multiplyScalar(1.4); controls.target.set(0, 0, 172);
-window.demo = { S, SCREENS, home, show, step, playing };
+window.demo = { camera, spark, S, SCREENS, home, show, step, playing };
 let last = performance.now();
 renderer.setAnimationLoop((now) => { const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05); last = now; step(dt); });

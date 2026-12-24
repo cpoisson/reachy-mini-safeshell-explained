@@ -1,5 +1,7 @@
 # reachy-mini-safeshell-explained
 
+**[Open it full screen](https://cpoisson-reachy-mini-safeshell-explained.static.hf.space/)** (best on a phone).
+
 Browser demo of [SafeShell](https://github.com/cpoisson/reachy-mini-safeshell): four Reachy Mini moves with and without
 it, then the balance between safe and expressive, the design principles, the ways to use it and where to filter. It is a
 static page; `site/` is the Hugging Face Space.
