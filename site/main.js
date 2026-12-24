@@ -51,7 +51,7 @@ const SCREENS = [
       code: "safe = safeshell.guard(mini)\nsafe.set_target(head, antennas, body_yaw)" }] },
   { ch: "Where to filter?", kind: "where", view: FAR, tabs: [
     { label: "App", title: "In the app: available now", chain: [["App"], ["SafeShell", "", true], ["Daemon", "adds tracking"], ["Motors"]],
-      pros: ["Operates now, with no change to the daemon", "Can use the full move before it starts"], cons: ["Filters only one app", "Does not filter the motion that the daemon adds"] },
+      pros: ["Operates now, with no change to the daemon", "Can use the full move before it starts", "Uses about 12 % of one of the four processor cores of the robot"], cons: ["Filters only one app", "Does not filter the motion that the daemon adds"] },
     { label: "Daemon", title: "In the daemon: a prototype, stopped for now", chain: [["App"], ["Daemon", "adds tracking"], ["SafeShell", "", true], ["Motors"]],
       pros: ["Filters the head poses of all apps", "Filters the final pose, with tracking"], cons: ["Too slow now: a maximum of 20.7 ms in a test, for a 20 ms loop", "Needs more integration work"] }] },
   { ch: "Try it", kind: "next", view: FAR, title: "Add SafeShell to your app", text: "Give this prompt to your coding agent:", code: PROMPT, copy: true, more: `
