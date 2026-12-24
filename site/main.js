@@ -12,6 +12,12 @@ const LEVELS = [["No filter", "The robot keeps all the motion, but the head or t
 const move = (label, d, hit, view, title, text, cleared) => ({ label, kind: "move", real: true, frames: d.runs, part: d.part, hit, view, title, text, cleared });
 
 // One idea per screen. A tab overrides its screen's fields. hit: gap [mm] under which an unfiltered run knocks.
+// The prompt of docs/integrate-prompt.md in the SafeShell repository, without its line breaks.
+const PROMPT = `Add reachy-mini-safeshell to this Reachy Mini app so the robot's head and rods stop hitting its body shell. Read https://raw.githubusercontent.com/cpoisson/reachy-mini-safeshell/main/README.md, then https://raw.githubusercontent.com/cpoisson/reachy-mini-safeshell/main/docs/integration.md, and follow them.
+
+Everything else must stay as it is: which moves play and when, their timing, sounds, antennas, face tracking, speech wobble and the control loop's rate. Do not change the app's reachy_mini version.
+
+Test it without the robot. Then tell me what you changed, which of the app's moves hit the shell before and after, and which motions SafeShell does not cover. Do not move the robot: I will run that test.`;
 const SCREENS = [
   { ch: "The moves", filter: true, tabs: [
     move("Sway", sway, 2, FRONT, "The rods hit the rim", "The head is far from the shell. The rods that hold the head are too near.", "The rods do not hit the rim"),
@@ -48,9 +54,9 @@ const SCREENS = [
       pros: ["Operates now, with no change to the daemon", "Can use the full move before it starts"], cons: ["Filters only one app", "Does not filter the motion that the daemon adds"] },
     { label: "Daemon", title: "In the daemon: a prototype, stopped for now", chain: [["App"], ["Daemon", "adds tracking"], ["SafeShell", "", true], ["Motors"]],
       pros: ["Filters the head poses of all apps", "Filters the final pose, with tracking"], cons: ["Too slow now: a maximum of 20.7 ms in a test, for a 20 ms loop", "Needs more integration work"] }] },
-  { ch: "Try it", kind: "next", view: FAR, title: "Install SafeShell", code: "pip install reachy-mini-safeshell", more: `
-    <h3>Limits</h3><ul><li>We adjusted SafeShell on only one robot. Small touches can occur.</li><li>Check examines only the head, not the rods.</li><li>SafeShell limits speed. It does not limit the force of a slow move on the shell.</li><li>In live mode, a fast head must keep a gap. It can touch the shell only after it is 6 mm away, or after 2 s of slow commands.</li><li>In live mode, Headbang is not fully smooth.</li></ul>
-    <h3>Next steps</h3><ul><li>Remove the last small touches.</li><li>Make Headbang fully smooth in live mode.</li><li>Make the filter faster, then continue the daemon work with Pollen.</li><li>Do tests on more Reachy Mini robots.</li></ul>
+  { ch: "Try it", kind: "next", view: FAR, title: "Add SafeShell to your app", text: "Give this prompt to your coding agent:", code: PROMPT, copy: true, more: `
+    <p>Or read the <a href="https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md" target="_blank" rel="noopener">integration guide</a>.</p>
+    <p>We adjusted SafeShell on only one robot. Small touches can occur.</p>
     <p class="fine">We recorded the moves and the curves of Fear on one real Reachy Mini, with development versions of SafeShell. SafeShell ${sim.version} made the simulated scenes. This is a community project. It is not affiliated with or endorsed by Pollen Robotics. Robot model © Pollen Robotics, CC BY-NC-SA.</p>` },
 ];
 const CHAPTERS = [...new Set(SCREENS.map((s) => s.ch))];
@@ -109,13 +115,14 @@ function draw() {
   $("#diagram").hidden = !d;
   if (d) $("#diagram").innerHTML = d.map(([a, b, on]) => `<div class="${on ? "on" : ""}">${a}${b ? `<small>${b}</small>` : ""}</div>`).join("<b>→</b>");
   $("#pre").hidden = !c.code; $("#code").textContent = c.code ?? "";
+  $("#pre").classList.toggle("prompt", !!c.copy); $("#copy").hidden = !c.copy; $("#copy").textContent = "Copy";
   const list = (k, items) => `<ul class="${k}">${items.map((x) => `<li>${x}</li>`).join("")}</ul>`;
   $("#more").innerHTML = c.pros ? `<div class="sides">${list("pros", c.pros)}${list("cons", c.cons)}</div>` : c.more ?? "";
   $("#gap").hidden = !c.part || c.kind === "balance" || (c.kind === "move" && !S.inside);
   $("#part").textContent = c.kind === "room" ? "necessary gap" : `${c.part === "head" ? "head" : "rod"} to shell`;
   $("#back").hidden = S.i === 0;
   const next = SCREENS[S.i + 1];
-  $("#next").textContent = !next ? "Get SafeShell ↗" : next.ch === SCREENS[S.i].ch ? "Next →" : `Next: ${next.ch} →`;
+  $("#next").textContent = !next ? "View on GitHub ↗" : next.ch === SCREENS[S.i].ch ? "Next →" : `Next: ${next.ch} →`;
   $("#count").textContent = `${S.i + 1} / ${SCREENS.length}`;
   resize();
 }
@@ -137,6 +144,10 @@ function show(i, tab = 0) {
 const wake = () => (S.sound ??= new (window.AudioContext || window.webkitAudioContext)());
 $("#chapters").replaceChildren(...CHAPTERS.map((ch) => { const b = document.createElement("button"); b.textContent = ch; b.onclick = () => show(SCREENS.findIndex((s) => s.ch === ch)); return b; }));
 $("#back").onclick = () => show(S.i - 1); $("#home").onclick = home;
+$("#copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("#code").textContent); $("#copy").textContent = "Copied"; }
+  catch { getSelection().selectAllChildren($("#code")); }  // no clipboard access: leave the prompt selected
+};
 $("#start").onclick = () => { wake(); show(0); }; $("#start").disabled = false;
 $("#next").onclick = () => { wake(); S.i < SCREENS.length - 1 ? show(S.i + 1) : window.open("https://github.com/cpoisson/reachy-mini-safeshell", "_blank", "noopener"); };
 $$("[data-on]").forEach((b) => (b.onclick = () => { wake(); S.on = !!+b.dataset.on; draw(); }));

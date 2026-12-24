@@ -50,7 +50,8 @@ input[type=range]{flex:1;width:100%;min-width:60px;height:32px;margin:0;accent-c
 #diagram small{display:block;font-weight:400;color:var(--dim)}#diagram b{align-self:center;color:var(--dim)}
 #diagram .on{border-color:var(--teal);background:#2fd6c32e}
 pre{margin:4px 0;padding:11px 12px;border-radius:12px;background:#0007;overflow:auto;font-size:13.5px}
-#more h3{font-size:15px;margin:10px 0 4px}#more ul{margin:0 0 10px;padding-left:18px;color:var(--soft);font-size:15px}
+pre.prompt{max-height:170px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.35}#copy{width:100%;margin:6px 0 10px}#more a{color:var(--teal)}#more p:not(.fine){margin:0 0 8px}
+#more ul{margin:0 0 10px;padding-left:18px;color:var(--soft);font-size:15px}
 footer{display:flex;align-items:center;gap:12px;margin:16px -18px -16px;padding:8px 12px;border-top:1px solid #ffffff1f;background:#0003}
 footer button{flex:1;border:0;background:none;padding:10px 6px;text-align:left}footer #next{flex:2;text-align:right;color:var(--teal)}
 #count{white-space:nowrap;color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
