@@ -22,7 +22,7 @@ from reachy_mini_safeshell._core.geometry import get_profile
 from scipy.spatial import ConvexHull
 
 BACK = 180.0  # azimuth of the back of the rim [deg]
-SLOW = 20.0  # slow_mm_s [mm/s]: a default of the crate (safeshell::config::V2Config), not in the shipped file
+SLOW = 20.0  # slow_mm_s [mm/s]: a default of the crate (safeshell::config::PredictiveConfig), not in the shipped file
 
 
 def sent(run, ts):
@@ -53,7 +53,7 @@ def hull(P):
 
 def main():
     env, prof, lip = Envelope("pollen-fine"), get_profile("pollen-fine"), RodLip()
-    f = native.FilterV2(prof.native(), str(Path(reachy_mini.__file__).parent))
+    f = native.PredictiveFilter(prof.native(), str(Path(reachy_mini.__file__).parent))
     pose = lambda X: np.c_[X[:3, :3], X[:3, 3] * 1e3].round(4).ravel().tolist()  # noqa: E731
     gap = lambda X: round(float(env.clearance_body(X, witness=False)), 2)  # noqa: E731
     runs = dict(original=SCENES["fear"][1])
