@@ -6,6 +6,8 @@ Browser demo of [SafeShell](https://github.com/cpoisson/reachy-mini-safeshell): 
 it, then the balance between safe and expressive, the design principles, the ways to use it and where to filter. It is a
 static page; `site/` is the Hugging Face Space.
 
+To try SafeShell on a robot, see [SafeShell Live](https://huggingface.co/spaces/cpoisson/reachy-mini-safeshell-live).
+
 ```sh
 python3 -m http.server 8123 -d site    # run it
 node tools/check_page.cjs http://localhost:8123/ /tmp/shots    # headless check, needs playwright-core and Chrome

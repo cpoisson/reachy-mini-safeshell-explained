@@ -112,7 +112,7 @@ function draw() {
   $("#diagram").hidden = !d;
   if (d) $("#diagram").innerHTML = d.map(([a, b, on]) => `<div class="${on ? "on" : ""}">${a}${b ? `<small>${b}</small>` : ""}</div>`).join("<b>→</b>");
   $("#pre").hidden = !c.code; $("#code").textContent = c.code ?? "";
-  $("#pre").classList.toggle("prompt", !!c.copy); $("#copy").hidden = !c.copy; $("#copy").textContent = "Copy";
+  $("#pre").classList.toggle("prompt", !!c.copy); $("#copy").hidden = !c.copy; $("#live").hidden = !c.copy; $("#copy").textContent = "Copy";
   const list = (k, items) => `<ul class="${k}">${items.map((x) => `<li>${x}</li>`).join("")}</ul>`;
   $("#more").innerHTML = c.pros ? `<div class="sides">${list("pros", c.pros)}${list("cons", c.cons)}</div>` : c.more ?? "";
   $("#gap").hidden = !c.part || c.kind === "balance" || (c.kind === "move" && !S.inside);

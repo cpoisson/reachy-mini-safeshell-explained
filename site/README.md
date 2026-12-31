@@ -21,6 +21,8 @@ Four Reachy Mini moves that hit the robot's own shell, with and without
 [SafeShell](https://github.com/cpoisson/reachy-mini-safeshell). Then how it works: the balance between safe and expressive, five
 principles, the collision model, ahead of time or live, and where to filter. No robot needed.
 
+With a robot, try [SafeShell Live](https://huggingface.co/spaces/cpoisson/reachy-mini-safeshell-live).
+
 The four moves are recordings of one real Reachy Mini; the hits are the ones its owner reported, and the distances come
 from its measured poses and Pollen's meshes. Their filtered runs used development versions of SafeShell: the current
 version sends the same Sway, and slightly different paths for the others (up to 7.5 mm on Headbang). Screens marked
