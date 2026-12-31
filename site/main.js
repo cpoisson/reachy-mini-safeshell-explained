@@ -52,7 +52,6 @@ const SCREENS = [
     { label: "Daemon", title: "In the daemon: a prototype, stopped for now", chain: [["App"], ["Daemon", "adds tracking"], ["SafeShell", "", true], ["Motors"]],
       pros: ["Filters the head poses of all apps", "Filters the final pose, with tracking"], cons: ["Too slow now: a maximum of 20.7 ms in a test, for a 20 ms loop", "Needs more integration work"] }] },
   { ch: "Try it", kind: "next", view: FAR, title: "Add SafeShell to your app", text: "Give this prompt to your coding agent:", code: PROMPT, copy: true, more: `
-    <p>To try SafeShell on your Reachy Mini first, open <a href="https://huggingface.co/spaces/cpoisson/reachy-mini-safeshell-live" target="_blank" rel="noopener">SafeShell Live</a>.</p>
     <p>Or read the <a href="https://github.com/cpoisson/reachy-mini-safeshell/blob/main/docs/integration.md" target="_blank" rel="noopener">integration guide</a>.</p>
     <p>We adjusted SafeShell on only one robot. Small touches can occur.</p>
     <p class="fine">We recorded the moves and the curves of Fear on one real Reachy Mini, with development versions of SafeShell. SafeShell ${sim.version} made the simulated scenes. This is a community project. It is not affiliated with or endorsed by Pollen Robotics. Robot model © Pollen Robotics, CC BY-NC-SA.</p>` },
@@ -113,7 +112,7 @@ function draw() {
   $("#diagram").hidden = !d;
   if (d) $("#diagram").innerHTML = d.map(([a, b, on]) => `<div class="${on ? "on" : ""}">${a}${b ? `<small>${b}</small>` : ""}</div>`).join("<b>→</b>");
   $("#pre").hidden = !c.code; $("#code").textContent = c.code ?? "";
-  $("#pre").classList.toggle("prompt", !!c.copy); $("#copy").hidden = !c.copy; $("#copy").textContent = "Copy";
+  $("#pre").classList.toggle("prompt", !!c.copy); $("#copy").hidden = !c.copy; $("#live").hidden = !c.copy; $("#copy").textContent = "Copy";
   const list = (k, items) => `<ul class="${k}">${items.map((x) => `<li>${x}</li>`).join("")}</ul>`;
   $("#more").innerHTML = c.pros ? `<div class="sides">${list("pros", c.pros)}${list("cons", c.cons)}</div>` : c.more ?? "";
   $("#gap").hidden = !c.part || c.kind === "balance" || (c.kind === "move" && !S.inside);
